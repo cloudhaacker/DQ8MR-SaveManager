@@ -37,7 +37,7 @@ John ([cloudhaacker](https://github.com/cloudhaacker)) has the ideas, does the d
 | 0.4.0 | Delete: moves the save into `SaveManagerBackups`, with a note on how to restore it | Tested on Windows 11 and the AYN Thor 2026-11-29: delete works, restoring by hand works |
 | 0.5.0 | Move: verified copy, then the original goes to `SaveManagerBackups` | Tested on Windows 11 2026-11-29: works |
 | 0.6.0 | Deleted page: the 10 newest kept saves, with Restore | Tested on Windows 11 2026-11-29: restore works; tab labels need a fix |
-| 0.6.1 | Matches the game's own screens: Memory Card 0–3, the game's tabs and row wording, Recently deleted as a button | Built, waiting for test |
+| 0.6.1 | Matches the game's own screens: Memory Card 0–3, the game's tabs and row wording, Recently deleted as a button | Works on Windows and the Thor |
 
 See [CHANGELOG.md](CHANGELOG.md) for details and [HANDOFF.md](HANDOFF.md) for the full project state.
 
