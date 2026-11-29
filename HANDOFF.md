@@ -45,6 +45,8 @@ Read this first when picking the project up in a new session.
 - 0.1.0 (2026-11-28): read-only report. Logs the save folder at startup; on `TitleLoadScreen.Enter` (Harmony postfix) waits 2.5 s and logs all 4 cards × 6 slots, one file per frame. Falls back to the `TitleNGUI` scene load if the toolkit hook is missing.
 
 ## Decisions
+- 2026-11-29 (John): Recently deleted page with Restore, planned for 0.6.0 after Move (0.5.0). Keep every deleted save (no automatic pruning); show the newest 10 in game; maybe an "Empty recently deleted" with double confirm later. Restore goes to the original slot if empty, otherwise an empty slot of the player's choice; never overwrites.
+- 2026-11-29 idea (John): a save details view (party members with portraits, HP/MP, level, equipment, gold, story progress / next goal). Investigate what CDqSaveData/CUserData expose and whether the toolkit's face textures (Ds3Faces, PartyTabs) can be reused; story text must be spoiler-safe and probably opt-in.
 - 2026-11-29 (John): pick card then slot; overwriting waits until later and will need an extra acknowledgement; actions open from a pop-up menu with big options, not a button row.
 - Idea for later (John): extra slots/cards the game can't see (a backup card, up to ~99 slots) for storage; copy back to a real slot to play.
 - 0.3.0 copies only Slot 1-3 to Slot 1-3. Quick save and autosave hold resume data (`SaveCommonProcess.SetSuspendData`; normal saves call `CSuspendData.InitResumeData`), and the autosave can have the slot 5 companion; check how a normal slot loads such a file before allowing them as sources.
