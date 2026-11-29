@@ -3,7 +3,8 @@
 Read this first when picking the project up in a new session.
 
 ## Current state (2026-11-28)
-- Latest DLL: **0.6.0** (Deleted page + Restore). Built, untested; test on Windows and the Thor.
+- Latest DLL: **0.6.0** (Deleted page + Restore). Windows test 2026-11-29: Deleted page listed both kept saves with the right labels; deleted card 2 Slot 3, restored it straight to its empty slot, "(restored)" shown; No at a restore confirm did nothing. Thor test pending.
+- Found: the toolkit's `SaveScreen.DrawBankSelector` labels tabs "Memory Card " + i with i = 0..3 (the game's own Save/Load screens show 0-3), while the mod says "Card 1-4" everywhere. Tabs are also cramped at 540 px. Next fix (0.6.1): draw our own five equal tabs with short labels, and make the numbering match the game (John to confirm what his Load screen shows).
 - 0.5.0 (Move) tested on Windows 2026-11-29: card 3 Slot 1 -> card 2 Slot 3, identical copy, original in `SaveManagerBackups/2026-11-29_11-36-01/card3/`. Thor test folded into 0.6.0 (John's call).
 - 0.4.0 (Delete = move to SaveManagerBackups) tested 2026-11-29: Windows deleted card 3 Slot 1 into `SaveManagerBackups/2026-11-29_10-57-31/card3/`, John moved it back by hand and the game showed it again; "No" at the confirm left it alone. Thor: card 2 Slot 2 deleted, backup present in the Wine prefix. No errors either side.
 - 0.3.0 (Copy into empty Slots 1-3) tested on Windows 11 2026-11-29: copied card 1 Slot 3 to card 3 Slot 1 (73200 bytes, identical), loaded the copy from card 3 and played (the game then wrote its own autosave on card 3), "No" at the confirm wrote nothing, Autosave showed Copy greyed. Thor test of 0.3.0 still to do.
