@@ -1,0 +1,79 @@
+# DQ8MR Save Manager
+
+A [MelonLoader](https://github.com/LavaGang/MelonLoader) mod for **Dragon Quest VIII: Masterpiece Reborn** that adds save management **inside the game's own menus**: delete, copy and move saves between slots and memory cards, so it feels like part of the game rather than an outside tool.
+
+> **Status: early development.** Version 0.1.0 is read-only. It lists every save slot in the MelonLoader log and changes nothing.
+
+## Who made this
+
+John ([cloudhaacker](https://github.com/cloudhaacker)) has the ideas, does the design and tests every release on real hardware. The code is written by Claude, Anthropic's AI assistant. We say this plainly in every README, release note and post.
+
+## Goals
+
+**First:**
+- Delete a save, with a "Are you sure?" prompt
+- Copy a save to another slot or memory card
+- Move a save to another slot or memory card
+
+**Later:**
+- More save slots
+- Named saves
+- Automatic backups you can restore from
+
+**Always:**
+- Inside the game's own menus, built on the Masterpiece Reborn toolkit's menu framework
+- Saves are precious: every write first copies the original aside, and nothing is ever overwritten without a backup
+- Runs wherever the game runs: Windows, and Linux or Android through Wine/Proton (tested on an AYN Thor with DroidDeck)
+- Independent of other mods; it does not need or touch DualScreenBridge
+
+## Progress
+
+| Version | What it does | Status |
+|---|---|---|
+| 0.1.0 | Read-only: logs the save folder and every slot (file, size, date, hero, level, play time, place) when the title Load screen opens | Built, waiting for test |
+
+See [CHANGELOG.md](CHANGELOG.md) for details and [HANDOFF.md](HANDOFF.md) for the full project state.
+
+## Installing
+
+1. Install MelonLoader 0.5.7 into the game folder (the folder holding `DQ8MR.exe`).
+2. Copy `DQ8MRSaveManager-verX.Y.Z.dll` into the game's `Mods` folder. Remove any older version of this mod first.
+3. Start the game and open **Load** on the title screen.
+4. Look in `MelonLoader/Latest.log` for lines starting with `[DQ8MR Save Manager]`.
+
+## How it works
+
+The game keeps every save as a separate file in Unity's save folder (`Application.persistentDataPath`): `savedata0.bin` to `savedata5.bin` for memory card 1 and `savebank2/` to `savebank4/` for memory cards 2 to 4. Each file carries its own checksum and nothing else indexes the slots, which is what should make copying and moving safe. The full write-up, including how we found it, is in [docs/save-format.md](docs/save-format.md).
+
+The mod reaches the game's code by name at runtime (reflection) rather than linking against it, so a game or toolkit update is less likely to break it, and anything it cannot find is logged instead of crashing the game.
+
+## Building from source
+
+You need the Mono C# compiler (`mcs`; on Debian/Ubuntu `apt-get install mono-mcs mono-devel`), the game's `DQ8MR_Data/Managed` folder and its `MelonLoader` folder:
+
+```
+./build.sh /path/to/DQ8MR_Data/Managed /path/to/MelonLoader out
+```
+
+This produces `out/DQ8MRSaveManager-verX.Y.Z.dll`. Game files and MelonLoader files are never committed to this repository.
+
+### Reading the game's code
+
+`tools/` has three small Mono.Cecil programs used to explore the game (build each with `mcs -r:Mono.Cecil.dll <file>.cs`; `Mono.Cecil.dll` ships with MelonLoader):
+
+- `Explore.exe <dll> <dir> ns|members|il|str|calls ...`: list types, list a type's members, dump a method's IL, find string literals, find callers
+- `IlDump.exe` and `IlFind.exe`: the older tools from DualScreenBridge
+
+## Repository layout
+
+```
+src/        the mod's C# source
+tools/      code-reading helpers
+docs/       findings about the game
+build.sh    build script
+HANDOFF.md  project state, read first when picking the project up
+```
+
+## License
+
+To be decided.

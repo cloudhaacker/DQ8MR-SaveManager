@@ -1,0 +1,14 @@
+# Build output
+out/
+*.dll
+*.exe
+*.pdb
+*.mdb
+
+# Game and MelonLoader files must never be committed
+Managed/
+MelonLoader/
+*.log
+
+# Save files
+*.bin

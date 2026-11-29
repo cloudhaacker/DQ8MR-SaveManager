@@ -1,0 +1,40 @@
+# DQ8MR Save Manager: project state and handoff
+
+Read this first when picking the project up in a new session.
+
+## Current state (2026-11-28)
+- Latest DLL: **0.1.0** (read-only save report). Built, not yet tested.
+- Next: John tests 0.1.0 (Windows first, then the Thor) and sends `MelonLoader/Latest.log`. From the log we confirm the save folder, which slots and cards exist, and that the preview (hero, level, time, place) reads correctly on both platforms.
+- After that: choose the hook point together (title Load screen, in-game save screen, or a Mod Options entry) and show John a mock-up before building any screen.
+
+## Working agreements
+- John has the ideas, designs and tests; Claude writes the code and explains in plain language. Say so plainly in READMEs, release notes and posts.
+- One fix per release (small bundles only if John agrees). Each release: bump `Version` in `src/SaveManagerMod.cs`, update this file and `CHANGELOG.md`, commit, push, send John `DQ8MRSaveManager-verX.Y.Z.dll`.
+- Read John's logs in full before diagnosing. Start each reply with one sentence saying what comes next. John is still learning GitHub: explain any steps he has to take there.
+- Must work wherever the game runs: Windows and Wine/Proton (AYN Thor via DroidDeck Dual Screen, x86-64 Steam client, Wine 11). Use `Path.Combine` and `Application.persistentDataPath`, never hard-coded drive letters or slashes.
+- Separate from DualScreenBridge: no shared code at runtime, no dependency either way.
+
+## Safety rules (from DualScreenBridge's lessons)
+- Never disturb the live game. Add UI only through the toolkit's own patterns (`MenuHooks`, `Feature`, `ISubScreen`, `ChoiceDialogScreen`); never poke NGUI, `UICamera.PushInterface/PopInterface/LockInput` by hand.
+- Wait 2.5 s around boot, save loads and fights before touching anything.
+- Saves are precious: before any write, copy the original aside; never overwrite without a backup. Copy, delete and move come one at a time, each with a confirm prompt and an automatic backup.
+- Log generously, one clear line per event.
+
+## Setup
+- Game: DQ8MR (Masterpiece Reborn), Unity 2017.4.8f1, Mono, x64, game version 2.5.1. MelonLoader 0.5.7 Open-Beta with HarmonyX.
+- The Masterpiece Reborn toolkit (`DQ8MR.Mods.Toolkit`, about 238 types) is compiled into the game's own `Assembly-CSharp.dll`. The game folder keeps older copies (`Assembly-CSharp.dll.v0.6.1`, `.v0.6.2`), so the toolkit changes between Masterpiece Reborn releases: reach it by reflection and check for missing pieces.
+- Build: `./build.sh MANAGED_DIR MELONLOADER_DIR out` (needs `mcs`). Code reading: `tools/Explore.cs` (see README).
+
+## What we know (details in docs/save-format.md)
+- Saves live in `Application.persistentDataPath`: `savedata.bin` (system), `savedata0-5.bin` (card 1: slots 1-3, quick save, autosave, clear-data backup), `savebank2-4/savedata0-5.bin` (cards 2-4).
+- Active card: static `iTitleUI.backupSaveSetting` (0/1 = card 1). The toolkit's screens set it around the game's own save/load calls.
+- File = 32-byte header (`D9sv`, length, version 100, MD5 of body) + BinaryFormatter `CDqSaveData`. No slot or path inside, no index elsewhere: files should be copyable byte for byte.
+- `CloudWrapper` is the mobile version's Google Drive client, only run from the Communication menu on request. No background sync, no Steamworks.
+- Toolkit screens draw with Unity IMGUI via `OverlaySkin`, not NGUI.
+
+## Release history
+- 0.1.0 (2026-11-28): read-only report. Logs the save folder at startup; on `TitleLoadScreen.Enter` (Harmony postfix) waits 2.5 s and logs all 4 cards × 6 slots, one file per frame. Falls back to the `TitleNGUI` scene load if the toolkit hook is missing.
+
+## Open questions
+- License for the repository (John to choose).
+- Does the clear-data backup slot (5) appear anywhere in the game's menus, and should the Save Manager show it?
