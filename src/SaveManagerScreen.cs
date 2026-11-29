@@ -10,7 +10,7 @@ namespace DQ8MRSaveManager
     // Pages: Memory Card 0-3 (the game's own numbering) and Recently deleted (the newest saves kept in SaveManagerBackups).
     // Left/right switches pages; Recently deleted sits after Memory Card 3 and has its own button under the rows.
     //
-    // Flow (0.6.2):
+    // Flow (0.6.3):
     //   Browse   pick a save, Confirm opens the pop-up menu
     //   Menu     Copy / Move / Delete / Cancel   (on the Deleted page: Restore / Delete forever / Cancel)
     //   Pick     choose an empty slot on any card for a copy, move or restore
@@ -55,6 +55,7 @@ namespace DQ8MRSaveManager
         private int _keptCount;  // deleted saves kept in SaveManagerBackups, shown on the Recently deleted button
         private int _movedCount; // originals of moves kept in SaveManagerBackups/moved (not listed, cleared by Empty)
         private int _eraseStep;  // 1 = first "are you sure", 2 = second
+        private int _bottomCol;  // Deleted page bottom row: 0 = Back to memory cards, 1 = Empty recently deleted
         private readonly string[][] _text = new string[Rows][]; // the game's own row text per card row: line1, line2, place
         private GUIStyle _left, _right, _leftDark, _rightDark, _leftOff, _rightOff, _popText, _popItem, _popItemDark, _popItemOff, _tab, _tabDark, _tabOff;
 
@@ -192,10 +193,16 @@ namespace DQ8MRSaveManager
             get { return OnDeletedPage ? _nextDeletedRead >= _deleted.Count : _nextRead >= Rows; }
         }
 
-        // On the Deleted page the cursor can also go one past the list, onto the Empty button.
+        // The cursor can go one past the rows, onto the buttons under them: Recently deleted on a memory card page,
+        // Back / Empty on the Deleted page.
         private int RowCount
         {
-            get { return OnDeletedPage ? _deleted.Count + 1 : Rows; }
+            get { return OnDeletedPage ? _deleted.Count + 1 : Rows + 1; }
+        }
+
+        private bool OnBottomRow
+        {
+            get { return _cursor >= RowCount - 1; }
         }
 
         // ---- input ----
@@ -224,16 +231,46 @@ namespace DQ8MRSaveManager
                 MelonLogger.Msg("save manager: closed");
                 return false;
             }
-            if (ChangePage(dx, click, true)) _cursor = 0;
+            // On the Deleted page's bottom row, left/right moves between Back and Empty, and carries on to the
+            // neighbouring page past either end (left of Back = Memory Card 3, right of Empty = Memory Card 0).
+            if (OnDeletedPage && OnBottomRow && dx != 0)
+            {
+                int col = _bottomCol + dx;
+                if (col >= 0 && col <= 1) { _bottomCol = col; dx = 0; }
+            }
+            bool wasBottom = OnBottomRow;
+            bool wasDeleted = OnDeletedPage;
+            if (ChangePage(dx, click, true))
+            {
+                // From the bottom row (or the Back button) the cursor stays on the bottom row of the new page.
+                bool stay = wasBottom || (wasDeleted && click == DeletedTabClick);
+                _cursor = !stay ? 0 : OnDeletedPage ? _deleted.Count : Rows;
+                _bottomCol = OnDeletedPage && stay && dx < 0 ? 1 : 0; // arriving from the right lands on Empty, which still asks twice
+            }
             if (click >= 0 && click < Rows) { _cursor = _scroll + click; confirm = true; }
-            if (click == EmptyClick && OnDeletedPage) { _cursor = _deleted.Count; confirm = true; }
-            if (dy != 0 && RowCount > 0) _cursor = (_cursor + dy + RowCount) % RowCount;
+            if (click == EmptyClick && OnDeletedPage) { _cursor = _deleted.Count; _bottomCol = 1; confirm = true; }
+            if (dy != 0 && RowCount > 0)
+            {
+                _cursor = (_cursor + dy + RowCount) % RowCount;
+                if (OnDeletedPage && OnBottomRow) _bottomCol = 0; // arriving on the bottom row: the safe choice first
+            }
             KeepCursorVisible();
             if (!confirm || !Loaded) return true;
             if (OnDeletedPage)
             {
-                if (_cursor >= _deleted.Count) AskToEmpty();
-                else PickBackup();
+                if (!OnBottomRow) PickBackup();
+                else if (_bottomCol == 1) AskToEmpty();
+                else LeaveDeletedPage();
+                return true;
+            }
+            if (_cursor >= Rows)
+            {
+                // The Recently deleted button.
+                _page = DeletedPage;
+                MelonLogger.Msg("save manager: deleted page");
+                StartReading();
+                _cursor = 0;
+                _bottomCol = 0;
                 return true;
             }
 
@@ -307,6 +344,15 @@ namespace DQ8MRSaveManager
                 return;
             }
             AskToConfirm(_page + 1, _cursor);
+        }
+
+        // Back to memory cards: to the active card, with the cursor on the Recently deleted button.
+        private void LeaveDeletedPage()
+        {
+            _page = Math.Max(0, Math.Min(SaveFolder.Banks, ToolkitUi.CurrentBank()) - 1);
+            MelonLogger.Msg("save manager: " + SaveFolder.CardLabel(_page + 1));
+            StartReading();
+            _cursor = Rows;
         }
 
         // Back from choosing a slot: to the save (or kept save) that was being handled.
@@ -612,19 +658,22 @@ namespace DQ8MRSaveManager
                 Rect back = new Rect(RowX, ButtonY, RowW * 0.6f - 6f, ButtonH);
                 Rect empty = new Rect(RowX + RowW * 0.6f + 6f, ButtonY, RowW * 0.4f - 6f, ButtonH);
                 string backLabel = (_deleted.Count > Rows ? (_scroll + 1) + "-" + Math.Min(_scroll + Rows, _deleted.Count) + " of " + _deleted.Count + "     " : "") + "Back to memory cards";
-                bool emptyFocus = !popup && _cursor >= _deleted.Count;
+                bool bottom = !popup && _cursor >= _deleted.Count;
+                bool backFocus = bottom && _bottomCol == 0;
+                bool emptyFocus = bottom && _bottomCol == 1;
                 bool anything = _keptCount + _movedCount > 0;
                 if (!popup) { ToolkitUi.AddClick(_clicks, back, DeletedTabClick); ToolkitUi.AddClick(_clicks, empty, EmptyClick); }
-                ToolkitUi.DrawTexture(skin, back, ToolkitUi.Texture(skin, "Cell"));
-                GUI.Label(back, backLabel, _tab);
+                ToolkitUi.DrawTexture(skin, back, ToolkitUi.Texture(skin, backFocus ? "CellFocus" : "Cell"));
+                GUI.Label(back, backLabel, backFocus ? _tabDark : _tab);
                 ToolkitUi.DrawTexture(skin, empty, ToolkitUi.Texture(skin, emptyFocus ? "CellFocus" : "Cell"));
                 GUI.Label(empty, "Empty recently deleted", emptyFocus ? _tabDark : anything ? _tab : _tabOff);
                 return;
             }
             string label = "Recently deleted (" + _keptCount + ")";
+            bool focus = !popup && _cursor >= Rows;
             if (!popup) ToolkitUi.AddClick(_clicks, b, DeletedTabClick);
-            ToolkitUi.DrawTexture(skin, b, ToolkitUi.Texture(skin, "Cell"));
-            GUI.Label(b, label, _tab);
+            ToolkitUi.DrawTexture(skin, b, ToolkitUi.Texture(skin, focus ? "CellFocus" : "Cell"));
+            GUI.Label(b, label, focus ? _tabDark : _tab);
         }
 
         // A memory card row, laid out and worded like the game's Save screen (SaveScreen.Draw).

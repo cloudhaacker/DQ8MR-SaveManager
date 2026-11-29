@@ -2,6 +2,13 @@
 
 John has the ideas, designs and tests; Claude writes the code.
 
+## 0.6.3 (2026-11-29) — Buttons you can reach with a controller
+
+- On a memory card page, going down past the Autosave selects the **Recently deleted** button. Left/right still changes card and keeps the cursor on the button.
+- On Recently deleted, going down past the last kept save selects **Back to memory cards** first (the safe choice); right moves to **Empty recently deleted**. Left from Back goes on to Memory Card 3, right from Empty wraps to Memory Card 0, so left/right still reaches every page.
+- Coming back from Recently deleted puts the cursor on the Recently deleted button.
+- No change to what any action does.
+
 ## 0.6.2 (2026-11-29) — Erasing kept saves, and moves kept apart
 
 Three small changes in one release (John's call, since each is easy to test on its own).
