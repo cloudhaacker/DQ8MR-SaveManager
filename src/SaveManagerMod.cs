@@ -10,10 +10,11 @@ using UnityEngine;
 
 namespace DQ8MRSaveManager
 {
-    // Release 0.1.0 is read-only: it lists every save slot in the MelonLoader log and changes nothing.
+    // Release 0.2.0 is still read-only: a Save Manager screen in the Misc menu shows the saves, and the log lists every slot.
+    // Nothing on disk is changed.
     public class SaveManagerMod : MelonMod
     {
-        public const string Version = "0.1.0";
+        public const string Version = "0.2.0";
         private const BindingFlags Statics = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
         // Same settle time DualScreenBridge uses around save loads; reading files is harmless, but there is no hurry.
         private const float SettleSeconds = 2.5f;
@@ -25,11 +26,26 @@ namespace DQ8MRSaveManager
         // Late initialize runs once Unity and the game's own code are ready (DualScreenBridge starts here too).
         public override void OnLateInitializeMelon()
         {
-            MelonLogger.Msg("DQ8MR Save Manager " + Version + " (read-only: lists saves, changes nothing)");
+            MelonLogger.Msg("DQ8MR Save Manager " + Version + " (read-only: shows saves, changes nothing)");
             MelonLogger.Msg("platform " + Application.platform + ", OS " + SystemInfo.operatingSystem);
             MelonLogger.Msg("save folder: " + SaveFolder.Root);
             LogFolder();
             HookTitleLoad();
+            HookMisc();
+        }
+
+        private void HookMisc()
+        {
+            try
+            {
+                MiscHook.Install(HarmonyInstance);
+            }
+            catch (Exception e)
+            {
+                // Also catches a toolkit update that no longer matches the screen type.
+                Exception inner = e.InnerException ?? e;
+                MelonLogger.Warning("Save Manager screen unavailable: " + inner.GetType().Name + ": " + inner.Message);
+            }
         }
 
         private void HookTitleLoad()

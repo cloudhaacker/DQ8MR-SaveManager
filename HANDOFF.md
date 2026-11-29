@@ -3,10 +3,10 @@
 Read this first when picking the project up in a new session.
 
 ## Current state (2026-11-28)
-- Latest DLL: **0.1.0** (read-only save report). Tested on Windows 11 2026-11-28: works; all 8 saves read with valid checksums, names, levels, times and places. Thor test pending.
+- Latest DLL: **0.2.0** (view-only Save Manager screen in the Misc menu). Built, untested. 0.1.0 (save report) tested on Windows 11 2026-11-28: works; all 8 saves read with valid checksums, names, levels, times and places.
 - License: MIT (John's choice, 2026-11-28).
 - Log prefix is `[DQ8MR_Save_Manager]` (MelonLoader turns spaces into underscores).
-- Next: John tests 0.1.0 on the Thor (reinstalling the game there first) to confirm the Wine save path and the same results.
+- Next: John tests 0.2.0 (Windows and the Thor, after reinstalling the game there). The Thor test also covers 0.1.0's report and the Wine save path. John is asking on Discord for a cleared save to confirm the Cleared badge.
 - Game code: John uploaded a newer Managed folder 2026-11-28 (toolkit build 2026-11-20, 769 types, `Assembly-CSharp.dll` 9.8 MB). Save paths and `TitleLoadScreen.Enter(bool)` unchanged, so 0.1.0 needs no rebuild.
 - After that: choose the hook point together (title Load screen, in-game save screen, or a Mod Options entry) and show John a mock-up before building any screen.
 
@@ -26,7 +26,7 @@ Read this first when picking the project up in a new session.
 ## Setup
 - Game: DQ8MR (Masterpiece Reborn), Unity 2017.4.8f1, Mono, x64, game version 2.5.1. MelonLoader 0.5.7 Open-Beta with HarmonyX.
 - The Masterpiece Reborn toolkit (`DQ8MR.Mods.Toolkit`, about 238 types) is compiled into the game's own `Assembly-CSharp.dll`. The game folder keeps older copies (`Assembly-CSharp.dll.v0.6.1`, `.v0.6.2`), so the toolkit changes between Masterpiece Reborn releases: reach it by reflection and check for missing pieces.
-- Build: `./build.sh MANAGED_DIR MELONLOADER_DIR out` (needs `mcs`). Code reading: `tools/Explore.cs` (see README).
+- Build: `./build.sh MANAGED_DIR MELONLOADER_DIR out` (needs `mcs` and `mono`). It publicizes `Assembly-CSharp.dll` into `out/ref/` (build-only) so `SaveManagerScreen` can implement the toolkit's internal `ISubScreen`. Tested 2026-11-28: Mono loads a type implementing an internal interface, but blocks direct calls to internal methods (MethodAccessException), so everything else goes through reflection (`ToolkitUi`). Code reading: `tools/Explore.cs` (see README).
 
 ## What we know (details in docs/save-format.md)
 - Saves live in `Application.persistentDataPath`: `savedata.bin` (system), `savedata0-5.bin` (card 1: slots 1-3, quick save, autosave, clear-data backup), `savebank2-4/savedata0-5.bin` (cards 2-4).
@@ -36,13 +36,15 @@ Read this first when picking the project up in a new session.
 - Toolkit screens draw with Unity IMGUI via `OverlaySkin`, not NGUI.
 
 ## Release history
+- 0.2.0 (2026-11-28): Harmony postfix on `MiscScreen.BuildOptions` inserts a `MiscScreen.Option("Save manager", null, screen)` before "Quit to Title". `SaveManagerScreen` (ISubScreen) mirrors the toolkit Save screen layout (panel 760x554 at 260,83; `SaveScreen.DrawBankSelector`; 5 rows of 70 every 80), reads one slot per frame, logs open/close/card/pick. Tick returns false on Back. Any exception closes the screen and logs once.
 - 0.1.0 (2026-11-28): read-only report. Logs the save folder at startup; on `TitleLoadScreen.Enter` (Harmony postfix) waits 2.5 s and logs all 4 cards × 6 slots, one file per frame. Falls back to the `TitleNGUI` scene load if the toolkit hook is missing.
 
 ## Decisions
+- Mock-up approved 2026-11-28: Misc menu row first, title screen later; Delete prompt defaults to No and keeps a backup.
 - Separate Save Manager screen (not buttons inside Load/Save), so saves can't be deleted by accident while loading or saving (John, 2026-11-28).
 - Slot 5 is the autosave's companion (written/read with the autosave when story flag 711 is set). Not shown as its own row; copy, move and delete carry it with the autosave. Earlier "game never uses it" note was wrong.
 - Cleared games: show a badge when `FileAttr == 1` (set by the game when flag 601 is on). Needs confirming with a cleared save.
 - Copy, move and delete must also handle the toolkit's `savedata<N>.bin.ds3party` side file.
 
 ## Open questions
-- Doors into the Save Manager screen: proposed in-game Misc menu row (toolkit `MiscScreen.Add`) first, title-screen item second. Awaiting John's OK on the mock-up.
+- Title-screen door (TitleMenu has 4 fixed items) comes in a later release.

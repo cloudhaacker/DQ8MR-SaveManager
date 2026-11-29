@@ -2,6 +2,15 @@
 
 John has the ideas, designs and tests; Claude writes the code.
 
+## 0.2.0 (2026-11-28) — Save Manager screen (view only)
+
+- New "Save manager" row in the in-game Misc menu, just above Quit to Title.
+- Opens a screen in the toolkit's own style: memory card selector at the top, then Slot 1–3, Quick save and Autosave with hero, level, play time, place and save date. Saves with the game's finished-game mark show "(Cleared)" (still to be confirmed with a cleared save).
+- Left/right or a tap switches memory card; up/down moves the cursor; Back closes.
+- No copy, move or delete yet, and nothing on disk is changed. Slot 5 is not listed: it belongs to the autosave.
+- Every screen action is logged. If a future toolkit update no longer fits, the screen turns itself off with a warning in the log and the save report keeps working.
+- The 0.1.0 save report is unchanged.
+
 ## 0.1.0 (2026-11-28) — read-only save report
 
 - First release. Changes nothing on disk.

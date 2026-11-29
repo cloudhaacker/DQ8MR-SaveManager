@@ -2,7 +2,7 @@
 
 A [MelonLoader](https://github.com/LavaGang/MelonLoader) mod for **Dragon Quest VIII: Masterpiece Reborn** that adds save management **inside the game's own menus**: delete, copy and move saves between slots and memory cards, so it feels like part of the game rather than an outside tool.
 
-> **Status: early development.** Version 0.1.0 is read-only. It lists every save slot in the MelonLoader log and changes nothing.
+> **Status: early development.** Version 0.2.0 adds a view-only Save Manager screen to the in-game Misc menu. Nothing on disk is changed yet.
 
 ## Who made this
 
@@ -30,7 +30,8 @@ John ([cloudhaacker](https://github.com/cloudhaacker)) has the ideas, does the d
 
 | Version | What it does | Status |
 |---|---|---|
-| 0.1.0 | Read-only: logs the save folder and every slot (file, size, date, hero, level, play time, place) when the title Load screen opens | Tested on Windows 11 (2026-11-28): works. Thor test pending |
+| 0.1.0 | Read-only: logs the save folder and every slot (file, size, date, hero, level, play time, place) when the title Load screen opens | Tested on Windows 11 (2026-11-28): works |
+| 0.2.0 | "Save manager" row in the Misc menu opens a view-only screen of every memory card's saves | Built, waiting for test |
 
 See [CHANGELOG.md](CHANGELOG.md) for details and [HANDOFF.md](HANDOFF.md) for the full project state.
 
@@ -38,14 +39,14 @@ See [CHANGELOG.md](CHANGELOG.md) for details and [HANDOFF.md](HANDOFF.md) for th
 
 1. Install MelonLoader 0.5.7 into the game folder (the folder holding `DQ8MR.exe`).
 2. Copy `DQ8MRSaveManager-verX.Y.Z.dll` into the game's `Mods` folder. Remove any older version of this mod first.
-3. Start the game and open **Load** on the title screen.
+3. In game, open the menu, go to **Misc**, and pick **Save manager**.
 4. Look in `MelonLoader/Latest.log` for lines starting with `[DQ8MR_Save_Manager]`.
 
 ## How it works
 
 The game keeps every save as a separate file in Unity's save folder (`Application.persistentDataPath`): `savedata0.bin` to `savedata5.bin` for memory card 1 and `savebank2/` to `savebank4/` for memory cards 2 to 4. Each file carries its own checksum and nothing else indexes the slots, which is what should make copying and moving safe. The full write-up, including how we found it, is in [docs/save-format.md](docs/save-format.md).
 
-The mod reaches the game's code by name at runtime (reflection) rather than linking against it, so a game or toolkit update is less likely to break it, and anything it cannot find is logged instead of crashing the game.
+The mod reaches the game's code by name at runtime (reflection), so a game or toolkit update is less likely to break it, and anything it cannot find is logged instead of crashing the game. The one exception is the screen itself, which plugs into the toolkit's `ISubScreen` interface so the Misc menu can open it like its own screens. The toolkit marks that interface internal; `build.sh` makes a build-only copy of the game code with everything public (`tools/Publicize.cs`) to compile against, and Mono allows the result at runtime.
 
 ## Building from source
 
