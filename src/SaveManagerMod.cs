@@ -15,7 +15,7 @@ namespace DQ8MRSaveManager
     // Deleted page. Nothing is ever overwritten or erased.
     public class SaveManagerMod : MelonMod
     {
-        public const string Version = "0.6.1";
+        public const string Version = "0.6.2";
         private const BindingFlags Statics = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
         // Same settle time DualScreenBridge uses around save loads; reading files is harmless, but there is no hurry.
         private const float SettleSeconds = 2.5f;

@@ -122,8 +122,9 @@ namespace DQ8MRSaveManager
             string src = SaveFolder.SlotFile(srcBank, srcSlot);
             try
             {
-                string kept = MoveToBackup(src, srcBank, "original of " + what + " (moved)");
-                if (File.Exists(src + PartySuffix)) MoveToBackup(src + PartySuffix, srcBank, "party file of the moved save");
+                // Since 0.6.2 the originals of moves go to SaveManagerBackups/moved/, so Recently deleted only lists deletes.
+                string kept = MoveToBackup(src, srcBank, "original of " + what + " (moved)", true);
+                if (File.Exists(src + PartySuffix)) MoveToBackup(src + PartySuffix, srcBank, "party file of the moved save", true);
                 MelonLogger.Msg("move: done " + what + "; the original is kept at " + kept);
                 return null;
             }
@@ -165,11 +166,12 @@ namespace DQ8MRSaveManager
             }
         }
 
-        // Moves a file into this minute's backup folder (renaming, never copying and erasing) and notes where it came from
-        // in that folder's "where-these-came-from.txt". Returns the backup path.
-        public static string MoveToBackup(string path, int bank, string why)
+        // Moves a file into this second's backup folder (renaming, never copying and erasing) and notes where it came from
+        // in that folder's "where-these-came-from.txt". Originals of moves go under SaveManagerBackups/moved/ instead.
+        // Returns the backup path.
+        public static string MoveToBackup(string path, int bank, string why, bool moved = false)
         {
-            string stamp = Path.Combine(BackupRoot, DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss"));
+            string stamp = Path.Combine(moved ? MovedRoot : BackupRoot, DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss"));
             string folder = Path.Combine(stamp, "card" + bank);
             Directory.CreateDirectory(folder);
             string name = Path.GetFileName(path);
@@ -183,6 +185,135 @@ namespace DQ8MRSaveManager
         }
 
         public const string NoteName = "where-these-came-from.txt";
+        public const string MovedFolder = "moved";
+
+        public static string MovedRoot
+        {
+            get { return Path.Combine(BackupRoot, MovedFolder); }
+        }
+
+        // ---- erasing (0.6.2) ----
+        // The only places the Save Manager ever really erases anything. Both only work inside SaveManagerBackups (checked
+        // on the full path every time), so they can never touch a real save slot, and both run only after the player has
+        // said yes twice.
+
+        private static readonly System.Text.RegularExpressions.Regex KeptName =
+            new System.Text.RegularExpressions.Regex(@"^(savedata[0-5])(_\d+)?\.bin$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+        // Erases one kept save (and its party file, if it has one) for good. Returns null on success, or a short reason
+        // the player can read.
+        public static string Erase(string path)
+        {
+            MelonLogger.Msg("erase: start " + path);
+            if (!InsideBackups(path)) { MelonLogger.Error("erase: refused " + path + ": not inside " + BackupRoot); return "That file is not in the backups, so it was not erased."; }
+            if (!File.Exists(path)) { MelonLogger.Msg("erase: " + path + " is already gone"); return "That kept save is already gone."; }
+            try
+            {
+                long size = new FileInfo(path).Length;
+                File.Delete(path);
+                if (File.Exists(path)) { MelonLogger.Error("erase: " + path + " is still there after deleting"); return "The kept save could not be erased. Check the log."; }
+                MelonLogger.Msg("erase: erased " + path + " (" + size + " bytes)");
+                string party = PartyFileFor(path);
+                if (party != null && File.Exists(party) && InsideBackups(party))
+                {
+                    File.Delete(party);
+                    MelonLogger.Msg("erase: erased its party file " + party);
+                }
+                string stamp = Path.GetDirectoryName(Path.GetDirectoryName(path));
+                Note(stamp, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  erased forever\r\n    file: " + path + "\r\n");
+                TidyStamp(stamp);
+                MelonLogger.Msg("erase: done");
+                return null;
+            }
+            catch (Exception e)
+            {
+                MelonLogger.Error("erase: " + path + " failed: " + e);
+                return "The erase failed: " + e.GetType().Name + ".";
+            }
+        }
+
+        // Erases everything the Save Manager has kept: every dated folder in SaveManagerBackups (Recently deleted) and
+        // in SaveManagerBackups/moved (originals of moves). Folders it did not make are left alone. Returns null on
+        // success, or a short reason the player can read; files is how many files were erased.
+        public static string EraseAll(out int files)
+        {
+            files = 0;
+            int failed = 0;
+            MelonLogger.Msg("erase all: start in " + BackupRoot);
+            foreach (string root in new[] { BackupRoot, MovedRoot })
+            {
+                if (!Directory.Exists(root)) continue;
+                foreach (string stamp in Directory.GetDirectories(root))
+                {
+                    if (!IsStampName(Path.GetFileName(stamp))) continue; // "moved" itself, or anything we did not make
+                    if (!InsideBackups(stamp)) { MelonLogger.Error("erase all: refused " + stamp + ": not inside the backups"); failed++; continue; }
+                    try
+                    {
+                        int n = Directory.GetFiles(stamp, "*", SearchOption.AllDirectories).Length;
+                        Directory.Delete(stamp, true);
+                        files += n;
+                        MelonLogger.Msg("erase all: erased " + stamp + " (" + n + " file(s) including its note)");
+                    }
+                    catch (Exception e)
+                    {
+                        failed++;
+                        MelonLogger.Error("erase all: " + stamp + " failed: " + e.Message);
+                    }
+                }
+            }
+            try { if (Directory.Exists(MovedRoot) && Directory.GetFileSystemEntries(MovedRoot).Length == 0) Directory.Delete(MovedRoot); } catch (Exception) { }
+            MelonLogger.Msg("erase all: done, " + files + " file(s) erased" + (failed > 0 ? ", " + failed + " folder(s) could not be erased" : ""));
+            return failed > 0 ? "Some kept saves could not be erased. Check the log." : null;
+        }
+
+        public static bool IsStampName(string name)
+        {
+            DateTime when;
+            return DateTime.TryParseExact(name, "yyyy-MM-dd_HH-mm-ss", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out when);
+        }
+
+        // True only for a path strictly inside SaveManagerBackups.
+        private static bool InsideBackups(string path)
+        {
+            try
+            {
+                string root = Path.GetFullPath(BackupRoot).Replace('\\', '/').TrimEnd('/') + "/";
+                string full = Path.GetFullPath(path).Replace('\\', '/');
+                return full.Length > root.Length && full.StartsWith(root, StringComparison.OrdinalIgnoreCase) && full.IndexOf("/../", StringComparison.Ordinal) < 0;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        // savedata0.bin -> savedata0.bin.ds3party; savedata0_2.bin -> savedata0.bin_2.ds3party (how MoveToBackup names a
+        // second file of the same name).
+        private static string PartyFileFor(string path)
+        {
+            System.Text.RegularExpressions.Match m = KeptName.Match(Path.GetFileName(path));
+            if (!m.Success) return null;
+            return Path.Combine(Path.GetDirectoryName(path), m.Groups[1].Value + ".bin" + m.Groups[2].Value + PartySuffix);
+        }
+
+        // After an erase: if a dated folder holds nothing but its note, remove it.
+        private static void TidyStamp(string stamp)
+        {
+            try
+            {
+                if (!InsideBackups(stamp) || !IsStampName(Path.GetFileName(stamp))) return;
+                foreach (string f in Directory.GetFiles(stamp, "*", SearchOption.AllDirectories))
+                {
+                    if (!string.Equals(Path.GetFileName(f), NoteName, StringComparison.OrdinalIgnoreCase)) return;
+                }
+                Directory.Delete(stamp, true);
+                MelonLogger.Msg("erase: " + stamp + " is empty now, so it was removed");
+            }
+            catch (Exception e)
+            {
+                MelonLogger.Msg("erase: could not tidy " + stamp + ": " + e.Message);
+            }
+        }
 
         private static void Note(string folder, string text)
         {

@@ -10,12 +10,14 @@ namespace DQ8MRSaveManager
     // Pages: Memory Card 0-3 (the game's own numbering) and Recently deleted (the newest saves kept in SaveManagerBackups).
     // Left/right switches pages; Recently deleted sits after Memory Card 3 and has its own button under the rows.
     //
-    // Flow (0.6.1):
+    // Flow (0.6.2):
     //   Browse   pick a save, Confirm opens the pop-up menu
-    //   Menu     Copy / Move / Delete / Cancel   (on the Deleted page: Restore / Cancel)
+    //   Menu     Copy / Move / Delete / Cancel   (on the Deleted page: Restore / Delete forever / Cancel)
     //   Pick     choose an empty slot on any card for a copy, move or restore
     //   Confirm  "Copy/Move/Restore ... to ...?" or "Delete ...?"  Yes / No (No is selected first)
     //   Message  the result, OK closes it
+    // Erasing for good (Delete forever on one kept save, or the "Empty" button under the Deleted page's list) asks
+    // twice, and both questions start on No.
     //
     // It plugs into the toolkit as an ISubScreen: the Misc menu calls Enter once, then Tick every frame until Tick
     // returns false (closed), and Draw from OnGUI. Every call is wrapped so a problem closes the screen and logs once
@@ -23,7 +25,7 @@ namespace DQ8MRSaveManager
     internal class SaveManagerScreen : DQ8MR.Mods.Toolkit.ISubScreen
     {
         private enum Mode { Browse, Menu, Pick, Confirm, Message }
-        private enum Action { None, Copy, Move, Delete, Restore }
+        private enum Action { None, Copy, Move, Delete, Restore, Erase, EraseAll }
 
         private const int Rows = 5;          // Slot 1-3, quick save, autosave. Slot 5 rides along with the autosave.
         private const int Copyable = 3;      // Slots 1-3 can be copied and moved
@@ -33,6 +35,7 @@ namespace DQ8MRSaveManager
         private const int DeletedShown = 10; // newest backups listed on the Deleted page
         private const int BankClickBase = 20; // ids the toolkit's memory card selector reports (SaveScreen.MemoryCardId)
         private const int DeletedTabClick = 24;
+        private const int EmptyClick = 25;   // the "Empty" button on the Deleted page
         private const int PopupClickBase = 100;
         private const float PanelX = 260f, PanelY = 83f, PanelW = 760f, PanelH = 554f;
         private const float RowX = PanelX + 40f, RowW = 680f, RowH = 70f, RowStep = 80f, RowTop = PanelY + 106f;
@@ -49,9 +52,11 @@ namespace DQ8MRSaveManager
         private List<BackupEntry> _deleted = new List<BackupEntry>();
         private int _nextDeletedRead;
         private bool _failed;
-        private int _keptCount; // saves in SaveManagerBackups, shown on the Recently deleted button
+        private int _keptCount;  // deleted saves kept in SaveManagerBackups, shown on the Recently deleted button
+        private int _movedCount; // originals of moves kept in SaveManagerBackups/moved (not listed, cleared by Empty)
+        private int _eraseStep;  // 1 = first "are you sure", 2 = second
         private readonly string[][] _text = new string[Rows][]; // the game's own row text per card row: line1, line2, place
-        private GUIStyle _left, _right, _leftDark, _rightDark, _leftOff, _rightOff, _popText, _popItem, _popItemDark, _popItemOff, _tab, _tabDark;
+        private GUIStyle _left, _right, _leftDark, _rightDark, _leftOff, _rightOff, _popText, _popItem, _popItemDark, _popItemOff, _tab, _tabDark, _tabOff;
 
         private Mode _mode;
         private Action _action;
@@ -127,12 +132,16 @@ namespace DQ8MRSaveManager
             _nextRead = Rows;
             _scroll = 0;
             List<BackupEntry> all = BackupStore.List();
-            _keptCount = all.Count;
+            // Recently deleted lists deletes only; originals of moves are kept but not listed (including ones kept by
+            // 0.5.0-0.6.1, which still sit next to the deleted saves).
+            List<BackupEntry> kept = all.FindAll(x => x.Reason != "Moved away");
+            _keptCount = kept.Count;
+            _movedCount = all.Count - kept.Count;
             if (OnDeletedPage)
             {
-                _deleted = all.Count > DeletedShown ? all.GetRange(0, DeletedShown) : all;
+                _deleted = kept.Count > DeletedShown ? kept.GetRange(0, DeletedShown) : kept;
                 _nextDeletedRead = 0;
-                MelonLogger.Msg("save manager: deleted page, " + all.Count + " kept save(s), showing " + _deleted.Count);
+                MelonLogger.Msg("save manager: deleted page, " + kept.Count + " kept save(s), showing " + _deleted.Count + "; " + _movedCount + " original(s) of moves kept but not listed");
             }
             else
             {
@@ -183,9 +192,10 @@ namespace DQ8MRSaveManager
             get { return OnDeletedPage ? _nextDeletedRead >= _deleted.Count : _nextRead >= Rows; }
         }
 
+        // On the Deleted page the cursor can also go one past the list, onto the Empty button.
         private int RowCount
         {
-            get { return OnDeletedPage ? _deleted.Count : Rows; }
+            get { return OnDeletedPage ? _deleted.Count + 1 : Rows; }
         }
 
         // ---- input ----
@@ -216,10 +226,16 @@ namespace DQ8MRSaveManager
             }
             if (ChangePage(dx, click, true)) _cursor = 0;
             if (click >= 0 && click < Rows) { _cursor = _scroll + click; confirm = true; }
+            if (click == EmptyClick && OnDeletedPage) { _cursor = _deleted.Count; confirm = true; }
             if (dy != 0 && RowCount > 0) _cursor = (_cursor + dy + RowCount) % RowCount;
             KeepCursorVisible();
             if (!confirm || !Loaded) return true;
-            if (OnDeletedPage) { PickBackup(); return true; }
+            if (OnDeletedPage)
+            {
+                if (_cursor >= _deleted.Count) AskToEmpty();
+                else PickBackup();
+                return true;
+            }
 
             SaveInfo info = _rows[_cursor];
             MelonLogger.Msg("save manager: picked " + SaveFolder.CardLabel(_page + 1) + " " + SaveFolder.SlotName(_cursor));
@@ -240,7 +256,6 @@ namespace DQ8MRSaveManager
 
         private void PickBackup()
         {
-            if (_deleted.Count == 0) { ShowMessage("Nothing has been deleted yet."); return; }
             BackupEntry e = _deleted[_cursor];
             MelonLogger.Msg("save manager: picked kept save " + e.Path);
             _srcBackup = e;
@@ -251,7 +266,27 @@ namespace DQ8MRSaveManager
             string text = Describe(e.Info, e.Reason + " " + e.When.ToString("yyyy-MM-dd HH:mm") + "\nfrom " + ToolkitUi.SlotTitle(e.Bank - 1, e.Slot));
             if (e.Restored) text += "\nRestored before; restoring again makes another copy.";
             if (!canRestore) text += "\nThis save can't be read, so it can't be restored.";
-            OpenPopup(Mode.Menu, text, new[] { "Restore", "Cancel" }, new[] { canRestore, true }, canRestore ? 0 : 1);
+            OpenPopup(Mode.Menu, text, new[] { "Restore", "Delete forever", "Cancel" }, new[] { canRestore, true, true }, canRestore ? 0 : 2);
+        }
+
+        // The Empty button: erase every kept save (and the originals of moves) for good, after asking twice.
+        private void AskToEmpty()
+        {
+            int total = _keptCount + _movedCount;
+            MelonLogger.Msg("save manager: empty recently deleted? (" + _keptCount + " kept, " + _movedCount + " original(s) of moves)");
+            if (total == 0) { ShowMessage("Recently deleted is already empty."); return; }
+            _action = Action.EraseAll;
+            _eraseStep = 1;
+            _confirmFromPick = false;
+            string text = "Erase " + Count(_keptCount, "kept save") + " in Recently deleted forever?";
+            if (_movedCount > 0) text += "\nThis also erases " + Count(_movedCount, "kept original") + " of moved saves.";
+            text += "\nYour memory cards are not touched.";
+            OpenPopup(Mode.Confirm, text, new[] { "Yes, erase them", "No" }, new[] { true, true }, 1);
+        }
+
+        private static string Count(int n, string what)
+        {
+            return n + " " + what + (n == 1 ? "" : "s");
         }
 
         private void TickPick(int dx, int dy, bool confirm, bool cancel, int click)
@@ -334,6 +369,18 @@ namespace DQ8MRSaveManager
             if (was == Mode.Menu)
             {
                 if (!chosen || item == "Cancel") { _mode = Mode.Browse; return; }
+                if (item == "Delete forever")
+                {
+                    _action = Action.Erase;
+                    _eraseStep = 1;
+                    _confirmFromPick = false;
+                    MelonLogger.Msg("save manager: delete forever " + _srcBackup.Path + "?");
+                    string who = _srcInfo != null && _srcInfo.Readable ? _srcInfo.Hero + " Lv " + _srcInfo.Level + " " : "";
+                    OpenPopup(Mode.Confirm,
+                        "Delete " + who + "(" + _srcBackup.Reason.ToLower() + " " + _srcBackup.When.ToString("yyyy-MM-dd HH:mm") + ") forever?\nIt can't be restored after this.",
+                        new[] { "Yes, delete forever", "No" }, new[] { true, true }, 1);
+                    return;
+                }
                 if (item == "Delete")
                 {
                     _action = Action.Delete;
@@ -379,6 +426,14 @@ namespace DQ8MRSaveManager
                     _mode = _confirmFromPick ? Mode.Pick : Mode.Browse;
                     return;
                 }
+                if ((_action == Action.Erase || _action == Action.EraseAll) && _eraseStep == 1)
+                {
+                    // The second question. Again No is selected first.
+                    _eraseStep = 2;
+                    MelonLogger.Msg("save manager: " + Verb(false) + " asked again");
+                    OpenPopup(Mode.Confirm, "Are you sure?\nThis can't be undone.", new[] { "Yes, erase for good", "No" }, new[] { true, true }, 1);
+                    return;
+                }
                 Run();
             }
         }
@@ -390,6 +445,23 @@ namespace DQ8MRSaveManager
             string where = SaveFolder.CardLabel(_dstBank) + ", " + SaveFolder.SlotName(_dstSlot);
             switch (_action)
             {
+                case Action.Erase:
+                    MelonLogger.Msg("save manager: erase confirmed twice");
+                    problem = FileOps.Erase(_srcBackup.Path);
+                    StartReading();
+                    _cursor = Math.Min(_cursor, _deleted.Count);
+                    KeepCursorVisible();
+                    ShowMessage(problem ?? "Deleted forever.");
+                    return;
+                case Action.EraseAll:
+                    MelonLogger.Msg("save manager: empty confirmed twice");
+                    int files;
+                    problem = FileOps.EraseAll(out files);
+                    StartReading();
+                    _cursor = 0;
+                    KeepCursorVisible();
+                    ShowMessage(problem ?? "Recently deleted is empty now.");
+                    return;
                 case Action.Delete:
                     problem = FileOps.Delete(_srcBank, _srcSlot);
                     StartReading();
@@ -397,7 +469,7 @@ namespace DQ8MRSaveManager
                     return;
                 case Action.Move:
                     problem = FileOps.Move(_srcBank, _srcSlot, _dstBank, _dstSlot);
-                    done = "Moved to " + where + ". The original is kept in Recently deleted.";
+                    done = "Moved to " + where + ".";
                     break;
                 case Action.Restore:
                     problem = FileOps.Restore(_srcBackup.Path, _srcBackup.Slot, _dstBank, _dstSlot);
@@ -432,8 +504,9 @@ namespace DQ8MRSaveManager
         private void KeepCursorVisible()
         {
             if (!OnDeletedPage) { _scroll = 0; return; }
-            if (_cursor < _scroll) _scroll = _cursor;
-            if (_cursor >= _scroll + Rows) _scroll = _cursor - Rows + 1;
+            int row = Math.Min(_cursor, Math.Max(0, _deleted.Count - 1)); // the Empty button keeps the list where it is
+            if (row < _scroll) _scroll = row;
+            if (row >= _scroll + Rows) _scroll = row - Rows + 1;
             _scroll = Mathf.Clamp(_scroll, 0, Math.Max(0, _deleted.Count - Rows));
         }
 
@@ -455,7 +528,8 @@ namespace DQ8MRSaveManager
 
         private string Verb(bool capital)
         {
-            string v = _action == Action.Move ? "move" : _action == Action.Restore ? "restore" : _action == Action.Delete ? "delete" : "copy";
+            string v = _action == Action.Move ? "move" : _action == Action.Restore ? "restore" : _action == Action.Delete ? "delete"
+                : _action == Action.Erase ? "delete forever" : _action == Action.EraseAll ? "empty recently deleted" : "copy";
             return capital ? char.ToUpper(v[0]) + v.Substring(1) : v;
         }
 
@@ -532,12 +606,25 @@ namespace DQ8MRSaveManager
                 GUI.Label(b, "Choose an empty slot on any memory card.     Back: cancel", ToolkitUi.Style(skin, "Hint"));
                 return;
             }
-            string label = OnDeletedPage
-                ? (_deleted.Count > Rows ? (_scroll + 1) + "-" + Math.Min(_scroll + Rows, _deleted.Count) + " of " + _deleted.Count + "     " : "") + "Back to memory cards"
-                : "Recently deleted (" + _keptCount + ")";
+            if (OnDeletedPage)
+            {
+                // Two buttons: back on the left, Empty on the right (the cursor reaches it by going past the last row).
+                Rect back = new Rect(RowX, ButtonY, RowW * 0.6f - 6f, ButtonH);
+                Rect empty = new Rect(RowX + RowW * 0.6f + 6f, ButtonY, RowW * 0.4f - 6f, ButtonH);
+                string backLabel = (_deleted.Count > Rows ? (_scroll + 1) + "-" + Math.Min(_scroll + Rows, _deleted.Count) + " of " + _deleted.Count + "     " : "") + "Back to memory cards";
+                bool emptyFocus = !popup && _cursor >= _deleted.Count;
+                bool anything = _keptCount + _movedCount > 0;
+                if (!popup) { ToolkitUi.AddClick(_clicks, back, DeletedTabClick); ToolkitUi.AddClick(_clicks, empty, EmptyClick); }
+                ToolkitUi.DrawTexture(skin, back, ToolkitUi.Texture(skin, "Cell"));
+                GUI.Label(back, backLabel, _tab);
+                ToolkitUi.DrawTexture(skin, empty, ToolkitUi.Texture(skin, emptyFocus ? "CellFocus" : "Cell"));
+                GUI.Label(empty, "Empty recently deleted", emptyFocus ? _tabDark : anything ? _tab : _tabOff);
+                return;
+            }
+            string label = "Recently deleted (" + _keptCount + ")";
             if (!popup) ToolkitUi.AddClick(_clicks, b, DeletedTabClick);
-            ToolkitUi.DrawTexture(skin, b, ToolkitUi.Texture(skin, OnDeletedPage ? "CellFocus" : "Cell"));
-            GUI.Label(b, label, OnDeletedPage ? _tabDark : _tab);
+            ToolkitUi.DrawTexture(skin, b, ToolkitUi.Texture(skin, "Cell"));
+            GUI.Label(b, label, _tab);
         }
 
         // A memory card row, laid out and worded like the game's Save screen (SaveScreen.Draw).
@@ -625,6 +712,7 @@ namespace DQ8MRSaveManager
             _popItemOff = Sized(ToolkitUi.Style(skin, "TextLeftOff"), 22, TextAnchor.MiddleCenter);
             _tab = Sized(ToolkitUi.Style(skin, "TextLeft"), 16, TextAnchor.MiddleCenter);
             _tabDark = Sized(ToolkitUi.Style(skin, "TextLeftDark"), 16, TextAnchor.MiddleCenter);
+            _tabOff = Sized(ToolkitUi.Style(skin, "TextLeftOff"), 16, TextAnchor.MiddleCenter);
         }
 
         private static GUIStyle Sized(GUIStyle s, int size, TextAnchor? anchor)

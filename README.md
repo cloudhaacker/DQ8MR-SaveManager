@@ -38,6 +38,7 @@ John ([cloudhaacker](https://github.com/cloudhaacker)) has the ideas, does the d
 | 0.5.0 | Move: verified copy, then the original goes to `SaveManagerBackups` | Tested on Windows 11 2026-11-29: works |
 | 0.6.0 | Deleted page: the 10 newest kept saves, with Restore | Tested on Windows 11 2026-11-29: restore works; tab labels need a fix |
 | 0.6.1 | Matches the game's own screens: Memory Card 0–3, the game's tabs and row wording, Recently deleted as a button | Works on Windows and the Thor |
+| 0.6.2 | Originals of moves kept separately (`SaveManagerBackups/moved`); Delete forever on one kept save; Empty recently deleted. Erasing always asks twice | Built, waiting for test |
 
 See [CHANGELOG.md](CHANGELOG.md) for details and [HANDOFF.md](HANDOFF.md) for the full project state.
 
@@ -52,7 +53,18 @@ See [CHANGELOG.md](CHANGELOG.md) for details and [HANDOFF.md](HANDOFF.md) for th
 
 In game: open the Save Manager, choose **Recently deleted** under the slot list, pick the save and choose Restore.
 
-By hand: deleted saves are never erased. They are moved into the `SaveManagerBackups` folder inside the game's save folder (on Windows `%USERPROFILE%\AppData\LocalLow\Square Enix\DQ8MR`), one folder per delete, named by date and time. Inside, `card1` to `card4` hold saves from the game's Memory Card 0 to 3. Each one has a `where-these-came-from.txt` listing the original path. To restore a save, close the game and move the file back to that path.
+By hand: deleted saves are not erased unless you ask for it (see below). They are moved into the `SaveManagerBackups` folder inside the game's save folder (on Windows `%USERPROFILE%\AppData\LocalLow\Square Enix\DQ8MR`), one folder per delete, named by date and time. Inside, `card1` to `card4` hold saves from the game's Memory Card 0 to 3. Each one has a `where-these-came-from.txt` listing the original path. To restore a save, close the game and move the file back to that path.
+
+When you move a save, the original is kept too, in `SaveManagerBackups/moved`. It isn't listed under Recently deleted, because the move has already been checked byte for byte; it's there just in case.
+
+## Erasing kept saves for good
+
+Kept saves stay until you remove them; the mod never clears them on its own. On the Recently deleted page:
+
+- Pick a kept save and choose **Delete forever** to erase just that one.
+- Choose **Empty recently deleted** (next to Back to memory cards, or go down past the last row) to erase everything the mod has kept, including the originals of moves.
+
+Both ask twice, and both questions start on No. They only ever touch `SaveManagerBackups`, never your memory cards.
 
 ## How it works
 

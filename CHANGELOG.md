@@ -2,6 +2,16 @@
 
 John has the ideas, designs and tests; Claude writes the code.
 
+## 0.6.2 (2026-11-29) — Erasing kept saves, and moves kept apart
+
+Three small changes in one release (John's call, since each is easy to test on its own).
+
+- Moving a save still keeps the original, but now in `SaveManagerBackups/moved` instead of next to deleted saves. Recently deleted lists only saves you deleted. Originals kept by 0.5.0–0.6.1 stay where they are, just no longer listed.
+- New **Delete forever** in a kept save's menu on Recently deleted: erases that one save (and its party file) for good.
+- New **Empty recently deleted** button next to Back to memory cards (the cursor reaches it by going down past the last row): erases everything the mod has kept, including the originals of moves. Folders the mod didn't make are left alone.
+- Both ask twice ("...forever?", then "Are you sure? This can't be undone."), and both start on No. Both refuse to touch anything outside `SaveManagerBackups`, checked on the full path every time.
+- Every erase is logged with the full path of each file or folder removed (`erase:` and `erase all:` lines).
+
 ## 0.6.1 (2026-11-29) — Looks like the game's own screens
 
 - Memory cards are numbered 0–3, like the game's Save, Load and New Game screens (earlier versions said 1–4). Messages and the log use the same numbers.
