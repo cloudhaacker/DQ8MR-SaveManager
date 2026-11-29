@@ -30,7 +30,7 @@ John ([cloudhaacker](https://github.com/cloudhaacker)) has the ideas, does the d
 
 | Version | What it does | Status |
 |---|---|---|
-| 0.1.0 | Read-only: logs the save folder and every slot (file, size, date, hero, level, play time, place) when the title Load screen opens | Built, waiting for test |
+| 0.1.0 | Read-only: logs the save folder and every slot (file, size, date, hero, level, play time, place) when the title Load screen opens | Tested on Windows 11 (2026-11-28): works. Thor test pending |
 
 See [CHANGELOG.md](CHANGELOG.md) for details and [HANDOFF.md](HANDOFF.md) for the full project state.
 
@@ -39,7 +39,7 @@ See [CHANGELOG.md](CHANGELOG.md) for details and [HANDOFF.md](HANDOFF.md) for th
 1. Install MelonLoader 0.5.7 into the game folder (the folder holding `DQ8MR.exe`).
 2. Copy `DQ8MRSaveManager-verX.Y.Z.dll` into the game's `Mods` folder. Remove any older version of this mod first.
 3. Start the game and open **Load** on the title screen.
-4. Look in `MelonLoader/Latest.log` for lines starting with `[DQ8MR Save Manager]`.
+4. Look in `MelonLoader/Latest.log` for lines starting with `[DQ8MR_Save_Manager]`.
 
 ## How it works
 
@@ -76,4 +76,4 @@ HANDOFF.md  project state, read first when picking the project up
 
 ## License
 
-To be decided.
+[MIT](LICENSE): anyone may use, change and share this, as long as the copyright notice stays.

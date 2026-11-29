@@ -1,12 +1,12 @@
 # How Dragon Quest VIII Masterpiece Reborn stores its saves
 
-Findings from reading the game's code (`Assembly-CSharp.dll`, game version 2.5.1, Masterpiece Reborn toolkit as of 2026-10-26) with the Mono.Cecil tools in `tools/`. Nothing here has been confirmed on a real save folder yet; release 0.1.0 exists to do exactly that.
+Findings from reading the game's code (`Assembly-CSharp.dll`, game version 2.5.1, Masterpiece Reborn toolkit as of 2026-10-26) with the Mono.Cecil tools in `tools/`. Release 0.1.0 confirmed the layout on a real Windows 11 save folder on 2026-11-28 (8 saves across memory cards 1 and 2, every header and checksum valid).
 
 ## Where the files are
 
 Everything lives in Unity's `Application.persistentDataPath`. The game builds every path from it (`StorageAccessor.getBinaryFilename`, `getBinaryFilenameFromSlot`, and `GooglePlayDownloader.GetExpansionFilePath`, which despite its name just returns the same folder).
 
-On Windows this is normally `%USERPROFILE%\AppData\LocalLow\<company>\<product>`. Under Wine it is the same path inside the Wine prefix. The mod prints the real path at startup, so nobody has to guess.
+On Windows this is `%USERPROFILE%\AppData\LocalLow\Square Enix\DQ8MR` (confirmed). Under Wine it is the same path inside the Wine prefix. The mod prints the real path at startup, so nobody has to guess.
 
 | File | What it is |
 |---|---|
@@ -14,7 +14,7 @@ On Windows this is normally `%USERPROFILE%\AppData\LocalLow\<company>\<product>`
 | `savedata0.bin` … `savedata2.bin` | Adventure logs 1 to 3 on memory card 1 |
 | `savedata3.bin` | Quick save ("suspend") |
 | `savedata4.bin` | Autosave |
-| `savedata5.bin` | A backup the game keeps of clear data (`ClearDataBackupSlot`) |
+| `savedata5.bin` | Named `ClearDataBackupSlot` in the code, but see "Slot 5" below |
 | `savebank2/`, `savebank3/`, `savebank4/` | Memory cards 2 to 4, each holding its own `savedata0.bin` … `savedata5.bin` |
 
 Slot numbers come from the game's enum `eSaveCommonProcess`: `Slot01=0, Slot02=1, Slot03=2, SuspendSlot=3, AutoSlot=4, ClearDataBackupSlot=5`.
@@ -22,6 +22,16 @@ Slot numbers come from the game's enum `eSaveCommonProcess`: `Slot01=0, Slot02=1
 ### Memory cards (banks)
 
 The original game already supports several save banks through the static field `iTitleUI.backupSaveSetting`: 0 or 1 means the main folder, 2 and up mean `savebank<N>`. The Masterpiece Reborn toolkit turns these into "Memory Card 1–4" (`SaveScreen.Banks = 4`, `SaveScreen.StorageBank(i) = i + 1`). `StorageAccessor.saveBinary` and `loadBinary` read the field each time, which is how the toolkit's save and load screens switch cards: they set the field, call the game's own save or load, and restore it.
+
+Other files seen in the folder: `dq8mr-settings.bin` (7 bytes, Masterpiece Reborn settings), `output_log.txt` (Unity's log), and the folders `Crashes/` and `Unity/`.
+
+### Slot 5
+
+The game's own save routine refuses slot 5 (`SaveCommonProcess.StartSave` asserts the slot is not `ClearDataBackupSlot`), no menu lists it, and the end-of-game save lets the player pick a normal slot. On John's Windows machine `savedata5.bin` holds a hero called "Hero", level 2, 0:00 play time, map 0, dated 2026-08-21: it looks like a leftover rather than anything the player made. So slot 5 cannot be loaded or saved by the game; treat it as a read-only extra.
+
+### Party swap side files
+
+The toolkit's `PartySwap` feature keeps a side file next to a slot: `savedata<N>.bin.ds3party` (in the same card folder). Copying or moving a slot must bring this file along when it exists, and deleting a slot must back it up too.
 
 ## Inside a file
 

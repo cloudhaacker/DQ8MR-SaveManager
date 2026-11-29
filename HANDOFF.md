@@ -3,8 +3,10 @@
 Read this first when picking the project up in a new session.
 
 ## Current state (2026-11-28)
-- Latest DLL: **0.1.0** (read-only save report). Built, not yet tested.
-- Next: John tests 0.1.0 (Windows first, then the Thor) and sends `MelonLoader/Latest.log`. From the log we confirm the save folder, which slots and cards exist, and that the preview (hero, level, time, place) reads correctly on both platforms.
+- Latest DLL: **0.1.0** (read-only save report). Tested on Windows 11 2026-11-28: works; all 8 saves read with valid checksums, names, levels, times and places. Thor test pending.
+- License: MIT (John's choice, 2026-11-28).
+- Log prefix is `[DQ8MR_Save_Manager]` (MelonLoader turns spaces into underscores).
+- Next: John tests 0.1.0 on the Thor to confirm the Wine save path and the same results.
 - After that: choose the hook point together (title Load screen, in-game save screen, or a Mod Options entry) and show John a mock-up before building any screen.
 
 ## Working agreements
@@ -35,6 +37,9 @@ Read this first when picking the project up in a new session.
 ## Release history
 - 0.1.0 (2026-11-28): read-only report. Logs the save folder at startup; on `TitleLoadScreen.Enter` (Harmony postfix) waits 2.5 s and logs all 4 cards × 6 slots, one file per frame. Falls back to the `TitleNGUI` scene load if the toolkit hook is missing.
 
+## Decisions
+- Slot 5 (`ClearDataBackupSlot`): the game itself can't load or save it. Plan: show it in a separate "Extra" row so people can see it and copy it out to a real slot, but never offer it as a copy or move destination.
+- Copy, move and delete must also handle the toolkit's `savedata<N>.bin.ds3party` side file.
+
 ## Open questions
-- License for the repository (John to choose).
-- Does the clear-data backup slot (5) appear anywhere in the game's menus, and should the Save Manager show it?
+- Hook point for the Save Manager screen (title Load screen, in-game save screen, or Mod Options); mock-up first.
