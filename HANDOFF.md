@@ -3,11 +3,11 @@
 Read this first when picking the project up in a new session.
 
 ## Current state (2026-11-28)
-- Latest DLL: **0.3.0** (Copy into empty Slots 1-3). Built, untested.
+- Latest DLL: **0.3.0** (Copy into empty Slots 1-3). Tested on Windows 11 2026-11-29: copied card 1 Slot 3 to card 3 Slot 1 (73200 bytes, identical), loaded the copy from card 3 and played (the game then wrote its own autosave on card 3), "No" at the confirm wrote nothing, Autosave showed Copy greyed. Thor test of 0.3.0 still to do.
 - 0.2.0 (view-only Save Manager screen in the Misc menu) tested on the Thor 2026-11-29 (Wine 11, alongside DualScreenBridge 0.7.0): row added, screen opened on the active card (2), cards 1-4 switched, Back closed it, game played normally afterwards (walking, battles, maps); John: everything fits. No warnings, no crashes. Wine save folder: `C:/users/steamuser/AppData/LocalLow/Square Enix/DQ8MR`. 0.1.0 (save report) tested on Windows 11 2026-11-28: works; all 8 saves read with valid checksums, names, levels, times and places.
 - License: MIT (John's choice, 2026-11-28).
 - Log prefix is `[DQ8MR_Save_Manager]` (MelonLoader turns spaces into underscores).
-- Next: John tests 0.3.0. Then Move or Delete (one per release). John is asking on Discord for a cleared save to confirm the Cleared badge.
+- Next: Delete or Move (one per release; John to choose). John is asking on Discord for a cleared save to confirm the Cleared badge.
 - Polish to do later: on the Thor card 1's quick save and slot 5 are both a blank placeholder (hero "Hero" Lv 2, 0:00, map 0 "no.0 NoName", same 2026-10-28 23:30:45 time); the screen shows the raw "no.0 NoName" for it.
 - Game code: John uploaded a newer Managed folder 2026-11-28 (toolkit build 2026-11-20, 769 types, `Assembly-CSharp.dll` 9.8 MB). Save paths and `TitleLoadScreen.Enter(bool)` unchanged, so 0.1.0 needs no rebuild.
 - After that: choose the hook point together (title Load screen, in-game save screen, or a Mod Options entry) and show John a mock-up before building any screen.
