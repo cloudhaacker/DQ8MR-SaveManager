@@ -31,7 +31,7 @@ John ([cloudhaacker](https://github.com/cloudhaacker)) has the ideas, does the d
 | Version | What it does | Status |
 |---|---|---|
 | 0.1.0 | Read-only: logs the save folder and every slot (file, size, date, hero, level, play time, place) when the title Load screen opens | Tested on Windows 11 (2026-11-28): works |
-| 0.2.0 | "Save manager" row in the Misc menu opens a view-only screen of every memory card's saves | Built, waiting for test |
+| 0.2.0 | "Save manager" row in the Misc menu opens a view-only screen of every memory card's saves | Tested on the AYN Thor (Wine 11, with DualScreenBridge running) 2026-11-29: works |
 
 See [CHANGELOG.md](CHANGELOG.md) for details and [HANDOFF.md](HANDOFF.md) for the full project state.
 
