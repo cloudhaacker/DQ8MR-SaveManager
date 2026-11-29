@@ -10,12 +10,12 @@ using UnityEngine;
 
 namespace DQ8MRSaveManager
 {
-    // Release 0.5.0: the Save Manager screen in the Misc menu shows the saves, copies or moves Slot 1-3 saves into empty
-    // Slots 1-3 on any memory card, and deletes saves by moving them into SaveManagerBackups. Nothing is ever overwritten
-    // or erased.
+    // Release 0.6.0: the Save Manager screen in the Misc menu shows the saves, copies or moves Slot 1-3 saves into empty
+    // Slots 1-3 on any memory card, deletes saves by moving them into SaveManagerBackups, and restores them from its
+    // Deleted page. Nothing is ever overwritten or erased.
     public class SaveManagerMod : MelonMod
     {
-        public const string Version = "0.5.0";
+        public const string Version = "0.6.0";
         private const BindingFlags Statics = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
         // Same settle time DualScreenBridge uses around save loads; reading files is harmless, but there is no hurry.
         private const float SettleSeconds = 2.5f;

@@ -32,6 +32,31 @@ namespace DQ8MRSaveManager
             MelonLogger.Msg("copy: start " + what);
             if (srcSlot > 2 || dstSlot > 2) return Fail(what, "only Slots 1-3 can be copied in this version", "Only Slots 1 to 3 can be copied.");
             if (src == dst) return Fail(what, "same slot", "That is the same slot.");
+            return CopyVerified(src, dst, dstBank, what);
+        }
+
+        // Restores a file from SaveManagerBackups into card dstBank slot dstSlot with the same checks as Copy (never into a
+        // slot that holds a save; verified byte for byte). The backup itself stays where it is and is marked "restored" in
+        // its folder's note. Slots 1-3 take any save; the quick save slot only takes back a quick save.
+        public static string Restore(string backup, int fromSlot, int dstBank, int dstSlot)
+        {
+            string dst = SaveFolder.SlotFile(dstBank, dstSlot);
+            string what = backup + " -> card " + dstBank + " " + SaveFolder.SlotName(dstSlot);
+            MelonLogger.Msg("restore: start " + what);
+            if (dstSlot > 3 || (dstSlot == 3) != (fromSlot == 3))
+                return Fail(what, "slot kinds differ (from " + fromSlot + " to " + dstSlot + ")", "A quick save can only go back to a quick save slot.");
+            string problem = CopyVerified(backup, dst, dstBank, what);
+            if (problem != null) return problem;
+            Note(Path.GetDirectoryName(Path.GetDirectoryName(backup)),
+                DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  restored\r\n    from: " + backup + "\r\n    to: " + dst + "\r\n" +
+                "    The backup is still here; restoring copies it.\r\n");
+            MelonLogger.Msg("restore: done " + what + "; the backup is kept");
+            return null;
+        }
+
+        // The checked copy shared by Copy, Move and Restore.
+        private static string CopyVerified(string src, string dst, int dstBank, string what)
+        {
             if (!File.Exists(src)) return Fail(what, "source is empty", "The save to copy is gone.");
             if (File.Exists(dst)) return Fail(what, "destination is not empty", "That slot already holds a save.");
 
@@ -151,15 +176,17 @@ namespace DQ8MRSaveManager
             string target = Path.Combine(folder, name);
             for (int n = 2; File.Exists(target); n++) target = Path.Combine(folder, Path.GetFileNameWithoutExtension(name) + "_" + n + Path.GetExtension(name));
             File.Move(path, target);
-            try
-            {
-                File.AppendAllText(Path.Combine(stamp, "where-these-came-from.txt"),
-                    DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + why + "\r\n    was: " + path + "\r\n    now: " + target + "\r\n" +
-                    "    To restore it, move it back to the 'was' path while the game is closed.\r\n");
-            }
-            catch (Exception) { }
+            Note(stamp, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + why + "\r\n    was: " + path + "\r\n    now: " + target + "\r\n" +
+                "    To restore it, move it back to the 'was' path while the game is closed.\r\n");
             MelonLogger.Msg("backup: moved " + path + " to " + target + " (" + why + ")");
             return target;
+        }
+
+        public const string NoteName = "where-these-came-from.txt";
+
+        private static void Note(string folder, string text)
+        {
+            try { File.AppendAllText(Path.Combine(folder, NoteName), text); } catch (Exception) { }
         }
 
         private static byte[] ReadAll(string path)

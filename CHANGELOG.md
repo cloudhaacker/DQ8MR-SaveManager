@@ -2,6 +2,14 @@
 
 John has the ideas, designs and tests; Claude writes the code.
 
+## 0.6.0 (2026-11-29) — Recently deleted and Restore
+
+- New "Deleted" tab after Memory Card 4 (left/right reaches it too). It lists the 10 newest saves kept in `SaveManagerBackups`, newest first: deleted saves and the originals left behind by Move, with where they came from and when.
+- Picking one offers Restore. If its old slot is empty, it goes straight back there after a confirm (No selected first). If the slot has been used since, you choose another empty Slot 1–3 on any card.
+- Restore uses the same checked copy as Copy and never overwrites. The backup stays in `SaveManagerBackups` and is marked "(restored)".
+- A kept quick save can only go back into its own quick save slot, when that slot is empty.
+- Nothing is ever pruned: every kept save stays in the folder; the page just shows the newest 10.
+
 ## 0.5.0 (2026-11-29) — Move
 
 - The pop-up menu now offers Copy, Move, Delete and Cancel.

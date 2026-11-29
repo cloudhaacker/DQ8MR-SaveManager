@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using MelonLoader;
 using UnityEngine;
 
@@ -6,11 +7,13 @@ namespace DQ8MRSaveManager
 {
     // The Save Manager screen, opened from the in-game Misc menu.
     //
-    // Flow (0.5.0):
-    //   Browse   pick a memory card and a save, Confirm opens the pop-up menu
-    //   Menu     Copy / Move / Delete / Cancel
-    //   Pick     choose an empty Slot 1-3 on any card for the copy or move
-    //   Confirm  "Copy/Move ... to ...?" or "Delete ...?"  Yes / No (No is selected first)
+    // Pages: Memory Card 1-4 and "Deleted" (the newest saves kept in SaveManagerBackups). Left/right switches pages.
+    //
+    // Flow (0.6.0):
+    //   Browse   pick a save, Confirm opens the pop-up menu
+    //   Menu     Copy / Move / Delete / Cancel   (on the Deleted page: Restore / Cancel)
+    //   Pick     choose an empty slot on any card for a copy, move or restore
+    //   Confirm  "Copy/Move/Restore ... to ...?" or "Delete ...?"  Yes / No (No is selected first)
     //   Message  the result, OK closes it
     //
     // It plugs into the toolkit as an ISubScreen: the Misc menu calls Enter once, then Tick every frame until Tick
@@ -19,35 +22,45 @@ namespace DQ8MRSaveManager
     internal class SaveManagerScreen : DQ8MR.Mods.Toolkit.ISubScreen
     {
         private enum Mode { Browse, Menu, Pick, Confirm, Message }
+        private enum Action { None, Copy, Move, Delete, Restore }
 
-        private const int Rows = 5; // Slot 1-3, quick save, autosave. Slot 5 rides along with the autosave and is not shown.
-        private const int Copyable = 3; // only Slots 1-3 can be copied in this version
+        private const int Rows = 5;          // Slot 1-3, quick save, autosave. Slot 5 rides along with the autosave.
+        private const int Copyable = 3;      // Slots 1-3 can be copied and moved
+        private const int Deletable = 4;     // Slots 1-3 and the quick save can be deleted
+        private const int DeletedPage = 4;   // page index after the four memory cards
+        private const int Pages = 5;
+        private const int DeletedShown = 10; // newest backups listed on the Deleted page
         private const int BankClickBase = 20; // ids the toolkit's memory card selector reports (SaveScreen.MemoryCardId)
+        private const int DeletedTabClick = 24;
         private const int PopupClickBase = 100;
         private const float PanelX = 260f, PanelY = 83f, PanelW = 760f, PanelH = 554f;
         private const float RowX = PanelX + 40f, RowW = 680f, RowH = 70f, RowStep = 80f, RowTop = PanelY + 106f;
+        private const float TabsW = 540f; // the four card tabs; the Deleted tab takes the rest of the row
         private const float PopW = 460f, PopItemH = 60f, PopItemStep = 68f;
 
         private object _nav;
         private object _clicks;
-        private int _bank; // 0-3; memory card _bank + 1
-        private int _cursor;
+        private int _page;   // 0-3 = memory card _page + 1, 4 = Deleted
+        private int _cursor; // row on a card page, or index into _deleted on the Deleted page
+        private int _scroll; // first _deleted entry shown
         private readonly SaveInfo[] _rows = new SaveInfo[Rows];
         private int _nextRead = Rows;
+        private List<BackupEntry> _deleted = new List<BackupEntry>();
+        private int _nextDeletedRead;
         private bool _failed;
-        private GUIStyle _left, _right, _leftDark, _rightDark, _leftOff, _rightOff, _popText, _popItem, _popItemDark, _popItemOff;
+        private GUIStyle _left, _right, _leftDark, _rightDark, _leftOff, _rightOff, _popText, _popItem, _popItemDark, _popItemOff, _tab, _tabDark;
 
         private Mode _mode;
+        private Action _action;
         private int _popCursor;
         private string[] _popItems;
         private bool[] _popEnabled;
-        private string _popText_;
-        private int _srcBank, _srcSlot; // what is being copied (card 1-4, slot 0-2)
+        private string _popTextValue;
+        private bool _confirmFromPick;   // "No" at the confirm goes back to choosing a slot
+        private int _srcBank, _srcSlot;  // the save being copied, moved or deleted (card 1-4, slot 0-3)
         private SaveInfo _srcInfo;
+        private BackupEntry _srcBackup;  // the backup being restored
         private int _dstBank, _dstSlot;
-        private bool _deleting; // which question the Confirm pop-up is asking
-        private bool _moving;   // the Pick screen is choosing a place to move to (otherwise to copy to)
-        private const int Deletable = 4; // Slots 1-3 and the quick save; the autosave has a companion file (slot 5)
 
         public void Enter()
         {
@@ -57,11 +70,12 @@ namespace DQ8MRSaveManager
                 if (_clicks == null) _clicks = ToolkitUi.NewClicks();
                 ToolkitUi.ResetNav(_nav);
                 ToolkitUi.TakeClick(_clicks);
-                _bank = Mathf.Clamp(ToolkitUi.CurrentBank(), 1, SaveFolder.Banks) - 1;
+                _page = Mathf.Clamp(ToolkitUi.CurrentBank(), 1, SaveFolder.Banks) - 1;
                 _cursor = 0;
                 _failed = false;
                 _mode = Mode.Browse;
-                MelonLogger.Msg("save manager: opened on memory card " + (_bank + 1));
+                _action = Action.None;
+                MelonLogger.Msg("save manager: opened on memory card " + (_page + 1));
                 StartReading();
             }
             catch (Exception e)
@@ -99,31 +113,62 @@ namespace DQ8MRSaveManager
 
         // ---- reading ----
 
+        private bool OnDeletedPage
+        {
+            get { return _page == DeletedPage; }
+        }
+
         private void StartReading()
         {
             for (int i = 0; i < Rows; i++) _rows[i] = null;
-            _nextRead = 0;
+            _nextRead = Rows;
+            _scroll = 0;
+            if (OnDeletedPage)
+            {
+                List<BackupEntry> all = BackupStore.List();
+                _deleted = all.Count > DeletedShown ? all.GetRange(0, DeletedShown) : all;
+                _nextDeletedRead = 0;
+                MelonLogger.Msg("save manager: deleted page, " + all.Count + " kept save(s), showing " + _deleted.Count);
+            }
+            else
+            {
+                _nextRead = 0;
+            }
         }
 
+        // One file per frame, so switching pages never makes the menu stutter.
         private void ReadNext()
         {
-            if (_nextRead >= Rows) return;
-            SaveInfo info = SaveReader.Read(SaveFolder.SlotFile(_bank + 1, _nextRead));
-            _rows[_nextRead] = info;
-            MelonLogger.Msg("save manager: card " + (_bank + 1) + " " + SaveFolder.SlotName(_nextRead) + ": " + SaveReader.Describe(info));
-            _nextRead++;
+            if (!OnDeletedPage && _nextRead < Rows)
+            {
+                SaveInfo info = SaveReader.Read(SaveFolder.SlotFile(_page + 1, _nextRead));
+                _rows[_nextRead] = info;
+                MelonLogger.Msg("save manager: card " + (_page + 1) + " " + SaveFolder.SlotName(_nextRead) + ": " + SaveReader.Describe(info));
+                _nextRead++;
+            }
+            else if (OnDeletedPage && _nextDeletedRead < _deleted.Count)
+            {
+                BackupEntry e = _deleted[_nextDeletedRead];
+                e.Info = SaveReader.Read(e.Path);
+                MelonLogger.Msg("save manager: kept (" + e.Reason + " " + e.When.ToString("yyyy-MM-dd HH:mm:ss") + ", from card " + e.Bank + " " + SaveFolder.SlotName(e.Slot) + (e.Restored ? ", restored before" : "") + "): " + SaveReader.Describe(e.Info));
+                _nextDeletedRead++;
+            }
         }
 
         private bool Loaded
         {
-            get { return _nextRead >= Rows; }
+            get { return OnDeletedPage ? _nextDeletedRead >= _deleted.Count : _nextRead >= Rows; }
+        }
+
+        private int RowCount
+        {
+            get { return OnDeletedPage ? _deleted.Count : Rows; }
         }
 
         // ---- input ----
 
         private bool TickInner()
         {
-            // One file per frame, so switching cards never makes the menu stutter.
             ReadNext();
 
             int dx, dy;
@@ -146,20 +191,23 @@ namespace DQ8MRSaveManager
                 MelonLogger.Msg("save manager: closed");
                 return false;
             }
-            ChangeCard(dx, click);
-            if (click >= 0 && click < Rows) { _cursor = click; confirm = true; }
-            if (dy != 0) _cursor = (_cursor + dy + Rows) % Rows;
+            if (ChangePage(dx, click, true)) _cursor = 0;
+            if (click >= 0 && click < Rows) { _cursor = _scroll + click; confirm = true; }
+            if (dy != 0 && RowCount > 0) _cursor = (_cursor + dy + RowCount) % RowCount;
+            KeepCursorVisible();
             if (!confirm || !Loaded) return true;
+            if (OnDeletedPage) { PickBackup(); return true; }
 
             SaveInfo info = _rows[_cursor];
-            MelonLogger.Msg("save manager: picked card " + (_bank + 1) + " " + SaveFolder.SlotName(_cursor));
+            MelonLogger.Msg("save manager: picked card " + (_page + 1) + " " + SaveFolder.SlotName(_cursor));
             if (info == null || !info.Exists) { ShowMessage("This slot is empty."); return true; }
-            _srcBank = _bank + 1;
+            _srcBank = _page + 1;
             _srcSlot = _cursor;
             _srcInfo = info;
+            _srcBackup = null;
             bool canCopy = _cursor < Copyable && info.Readable;
             bool canDelete = _cursor < Deletable;
-            string text = Describe(info, _srcBank, _srcSlot);
+            string text = Describe(info, "Memory Card " + _srcBank + ", " + SaveFolder.SlotName(_srcSlot));
             if (_cursor == Deletable) text += "\nThe autosave can't be copied, moved or deleted yet.";
             else if (_cursor >= Copyable) text += "\nQuick saves can't be copied or moved yet.";
             else if (!info.Readable) text += "\nThis save can't be read, so it can't be copied or moved.";
@@ -167,33 +215,72 @@ namespace DQ8MRSaveManager
             return true;
         }
 
+        private void PickBackup()
+        {
+            if (_deleted.Count == 0) { ShowMessage("Nothing has been deleted yet."); return; }
+            BackupEntry e = _deleted[_cursor];
+            MelonLogger.Msg("save manager: picked kept save " + e.Path);
+            _srcBackup = e;
+            _srcBank = -1;
+            _srcSlot = e.Slot;
+            _srcInfo = e.Info;
+            bool canRestore = e.Info != null && e.Info.Readable && e.Slot <= 3;
+            string text = Describe(e.Info, e.Reason + " " + e.When.ToString("yyyy-MM-dd HH:mm") + "\nfrom Memory Card " + e.Bank + ", " + SaveFolder.SlotName(e.Slot));
+            if (e.Restored) text += "\nRestored before; restoring again makes another copy.";
+            if (!canRestore) text += "\nThis save can't be read, so it can't be restored.";
+            OpenPopup(Mode.Menu, text, new[] { "Restore", "Cancel" }, new[] { canRestore, true }, canRestore ? 0 : 1);
+        }
+
         private void TickPick(int dx, int dy, bool confirm, bool cancel, int click)
         {
             if (cancel)
             {
-                MelonLogger.Msg("save manager: " + (_moving ? "move" : "copy") + " cancelled");
-                _mode = Mode.Browse;
-                _cursor = _srcSlot;
-                if (_bank + 1 != _srcBank) { _bank = _srcBank - 1; StartReading(); }
+                MelonLogger.Msg("save manager: " + Verb(false) + " cancelled");
+                LeavePick();
                 return;
             }
-            if (ChangeCard(dx, click)) _cursor = 0;
+            if (ChangePage(dx, click, false)) _cursor = FirstTarget();
             if (click >= 0 && click < Rows) { _cursor = click; confirm = true; }
             if (dy != 0) _cursor = (_cursor + dy + Rows) % Rows;
             if (!confirm || !Loaded) return;
             if (!IsTarget(_cursor))
             {
-                MelonLogger.Msg("save manager: card " + (_bank + 1) + " " + SaveFolder.SlotName(_cursor) + " is not an empty Slot 1-3");
+                MelonLogger.Msg("save manager: card " + (_page + 1) + " " + SaveFolder.SlotName(_cursor) + " can't take this save");
                 return;
             }
+            AskToConfirm(_page + 1, _cursor);
+        }
 
-            _dstBank = _bank + 1;
-            _dstSlot = _cursor;
-            _deleting = false;
-            MelonLogger.Msg("save manager: " + (_moving ? "move" : "copy") + " target card " + _dstBank + " " + SaveFolder.SlotName(_dstSlot));
-            OpenPopup(Mode.Confirm,
-                (_moving ? "Move " : "Copy ") + _srcInfo.Hero + " Lv " + _srcInfo.Level + " (Memory Card " + _srcBank + ", " + SaveFolder.SlotName(_srcSlot) + ")\nto Memory Card " + _dstBank + ", " + SaveFolder.SlotName(_dstSlot) + "?",
-                new[] { _moving ? "Yes, move" : "Yes, copy", "No" }, new[] { true, true }, 1);
+        // Back from choosing a slot: to the save (or kept save) that was being handled.
+        private void LeavePick()
+        {
+            _mode = Mode.Browse;
+            if (_action == Action.Restore)
+            {
+                _page = DeletedPage;
+                StartReading();
+                _cursor = Math.Max(0, _deleted.FindIndex(x => x.Path == _srcBackup.Path));
+            }
+            else
+            {
+                if (_page != _srcBank - 1) { _page = _srcBank - 1; StartReading(); }
+                _cursor = _srcSlot;
+            }
+            KeepCursorVisible();
+        }
+
+        private void AskToConfirm(int bank, int slot)
+        {
+            _confirmFromPick = _mode == Mode.Pick;
+            _dstBank = bank;
+            _dstSlot = slot;
+            string who = _srcInfo != null && _srcInfo.Readable ? _srcInfo.Hero + " Lv " + _srcInfo.Level + " " : "";
+            string from = _action == Action.Restore
+                ? "(kept " + _srcBackup.When.ToString("yyyy-MM-dd HH:mm") + ")"
+                : "(Memory Card " + _srcBank + ", " + SaveFolder.SlotName(_srcSlot) + ")";
+            MelonLogger.Msg("save manager: " + Verb(false) + " target card " + bank + " " + SaveFolder.SlotName(slot));
+            OpenPopup(Mode.Confirm, Verb(true) + " " + who + from + "\nto Memory Card " + bank + ", " + SaveFolder.SlotName(slot) + "?",
+                new[] { "Yes, " + Verb(false), "No" }, new[] { true, true }, 1);
         }
 
         private void TickPopup(int dy, bool confirm, bool cancel, int click)
@@ -223,73 +310,115 @@ namespace DQ8MRSaveManager
             if (was == Mode.Message) { _mode = Mode.Browse; return; }
             if (was == Mode.Menu)
             {
-                if (chosen && (item == "Copy" || item == "Move"))
+                if (!chosen || item == "Cancel") { _mode = Mode.Browse; return; }
+                if (item == "Delete")
                 {
-                    _moving = item == "Move";
-                    MelonLogger.Msg("save manager: " + (_moving ? "move" : "copy") + " from card " + _srcBank + " " + SaveFolder.SlotName(_srcSlot) + "; choosing a target");
-                    _mode = Mode.Pick;
-                    _cursor = FirstTarget();
-                    return;
-                }
-                if (chosen && item == "Delete")
-                {
-                    _deleting = true;
+                    _action = Action.Delete;
+                    _confirmFromPick = false;
                     MelonLogger.Msg("save manager: delete card " + _srcBank + " " + SaveFolder.SlotName(_srcSlot) + "?");
                     string who = _srcInfo.Readable ? _srcInfo.Hero + " Lv " + _srcInfo.Level + " " : "";
                     OpenPopup(Mode.Confirm,
-                        "Delete " + who + "(Memory Card " + _srcBank + ", " + SaveFolder.SlotName(_srcSlot) + ")?\nIt is moved to the SaveManagerBackups folder, so it can be restored.",
+                        "Delete " + who + "(Memory Card " + _srcBank + ", " + SaveFolder.SlotName(_srcSlot) + ")?\nIt goes to the Deleted page, so it can be restored.",
                         new[] { "Yes, delete", "No" }, new[] { true, true }, 1);
                     return;
                 }
-                _mode = Mode.Browse;
-                return;
-            }
-            if (was == Mode.Confirm && _deleting)
-            {
-                if (!chosen || item != "Yes, delete")
+                _action = item == "Copy" ? Action.Copy : item == "Move" ? Action.Move : Action.Restore;
+                if (_action == Action.Restore)
                 {
-                    MelonLogger.Msg("save manager: delete not confirmed");
-                    _mode = Mode.Browse;
-                    return;
+                    BackupEntry e = _srcBackup;
+                    if (!System.IO.File.Exists(SaveFolder.SlotFile(e.Bank, e.Slot)))
+                    {
+                        AskToConfirm(e.Bank, e.Slot); // its own slot is free: put it straight back
+                        return;
+                    }
+                    if (e.Slot == 3)
+                    {
+                        ShowMessage("The quick save slot on Memory Card " + e.Bank + " is in use, so this quick save can't go back yet.");
+                        return;
+                    }
+                    MelonLogger.Msg("save manager: card " + e.Bank + " " + SaveFolder.SlotName(e.Slot) + " is in use; choosing another slot");
+                    _page = e.Bank - 1;
+                    StartReading();
                 }
-                string problem = FileOps.Delete(_srcBank, _srcSlot);
-                StartReading();
-                ShowMessage(problem ?? "Deleted. A backup is in the SaveManagerBackups folder.");
+                else
+                {
+                    MelonLogger.Msg("save manager: " + Verb(false) + " from card " + _srcBank + " " + SaveFolder.SlotName(_srcSlot) + "; choosing a target");
+                }
+                _mode = Mode.Pick;
+                _cursor = FirstTarget();
                 return;
             }
             if (was == Mode.Confirm)
             {
-                if (!chosen || (item != "Yes, copy" && item != "Yes, move"))
+                if (!chosen || !item.StartsWith("Yes"))
                 {
-                    MelonLogger.Msg("save manager: " + (_moving ? "move" : "copy") + " not confirmed");
-                    _mode = Mode.Pick;
+                    MelonLogger.Msg("save manager: " + Verb(false) + " not confirmed");
+                    _mode = _confirmFromPick ? Mode.Pick : Mode.Browse;
                     return;
                 }
-                string problem = _moving
-                    ? FileOps.Move(_srcBank, _srcSlot, _dstBank, _dstSlot)
-                    : FileOps.Copy(_srcBank, _srcSlot, _dstBank, _dstSlot);
-                StartReading();
-                _cursor = _dstSlot;
-                string where = "Memory Card " + _dstBank + ", " + SaveFolder.SlotName(_dstSlot);
-                ShowMessage(problem ?? (_moving ? "Moved to " + where + ". The original is kept in the SaveManagerBackups folder." : "Copied to " + where + "."));
+                Run();
             }
         }
 
-        // Left/right or a tap on a card. Returns true when the card changed.
-        private bool ChangeCard(int dx, int click)
+        private void Run()
         {
-            if (click >= BankClickBase && click < BankClickBase + SaveFolder.Banks) dx = click - BankClickBase - _bank;
-            if (dx == 0) return false;
-            _bank = (_bank + dx + SaveFolder.Banks * 4) % SaveFolder.Banks;
-            MelonLogger.Msg("save manager: memory card " + (_bank + 1));
+            string problem;
+            string done;
+            string where = "Memory Card " + _dstBank + ", " + SaveFolder.SlotName(_dstSlot);
+            switch (_action)
+            {
+                case Action.Delete:
+                    problem = FileOps.Delete(_srcBank, _srcSlot);
+                    StartReading();
+                    ShowMessage(problem ?? "Deleted. You can restore it from the Deleted page.");
+                    return;
+                case Action.Move:
+                    problem = FileOps.Move(_srcBank, _srcSlot, _dstBank, _dstSlot);
+                    done = "Moved to " + where + ". The original is kept on the Deleted page.";
+                    break;
+                case Action.Restore:
+                    problem = FileOps.Restore(_srcBackup.Path, _srcBackup.Slot, _dstBank, _dstSlot);
+                    done = "Restored to " + where + ".";
+                    break;
+                default:
+                    problem = FileOps.Copy(_srcBank, _srcSlot, _dstBank, _dstSlot);
+                    done = "Copied to " + where + ".";
+                    break;
+            }
+            _page = _dstBank - 1;
+            StartReading();
+            _cursor = _dstSlot;
+            ShowMessage(problem ?? done);
+        }
+
+        // Left/right or a tap on a tab. Returns true when the page changed. The Deleted page is only offered while browsing.
+        private bool ChangePage(int dx, int click, bool allowDeleted)
+        {
+            int pages = allowDeleted ? Pages : SaveFolder.Banks;
+            int target = _page;
+            if (click >= BankClickBase && click < BankClickBase + SaveFolder.Banks) target = click - BankClickBase;
+            else if (click == DeletedTabClick && allowDeleted) target = DeletedPage;
+            else if (dx != 0) target = (_page + dx + pages * 4) % pages;
+            if (target == _page) return false;
+            _page = target;
+            MelonLogger.Msg("save manager: " + (OnDeletedPage ? "deleted page" : "memory card " + (_page + 1)));
             StartReading();
             return true;
         }
 
-        // An empty Slot 1-3 is a place a copy may go.
+        private void KeepCursorVisible()
+        {
+            if (!OnDeletedPage) { _scroll = 0; return; }
+            if (_cursor < _scroll) _scroll = _cursor;
+            if (_cursor >= _scroll + Rows) _scroll = _cursor - Rows + 1;
+            _scroll = Mathf.Clamp(_scroll, 0, Math.Max(0, _deleted.Count - Rows));
+        }
+
+        // Where the save being handled may go: an empty Slot 1-3. (A kept quick save only goes back to its own slot,
+        // which is handled before choosing.)
         private bool IsTarget(int row)
         {
-            return row < Copyable && _rows[row] != null && !_rows[row].Exists;
+            return !OnDeletedPage && row < Copyable && _rows[row] != null && !_rows[row].Exists;
         }
 
         private int FirstTarget()
@@ -301,10 +430,16 @@ namespace DQ8MRSaveManager
             return 0;
         }
 
+        private string Verb(bool capital)
+        {
+            string v = _action == Action.Move ? "move" : _action == Action.Restore ? "restore" : _action == Action.Delete ? "delete" : "copy";
+            return capital ? char.ToUpper(v[0]) + v.Substring(1) : v;
+        }
+
         private void OpenPopup(Mode mode, string text, string[] items, bool[] enabled, int cursor)
         {
             _mode = mode;
-            _popText_ = text;
+            _popTextValue = text;
             _popItems = items;
             _popEnabled = enabled;
             _popCursor = cursor;
@@ -316,9 +451,10 @@ namespace DQ8MRSaveManager
             OpenPopup(Mode.Message, text, new[] { "OK" }, new[] { true }, 0);
         }
 
-        private static string Describe(SaveInfo info, int bank, int slot)
+        private static string Describe(SaveInfo info, string where)
         {
-            return "Memory Card " + bank + ", " + SaveFolder.SlotName(slot) + "\n" + info.Hero + "   Lv " + info.Level + "   " + info.PlayTime;
+            if (info == null || !info.Readable) return where;
+            return where + "\n" + info.Hero + "   Lv " + info.Level + "   " + info.PlayTime;
         }
 
         // ---- drawing ----
@@ -327,78 +463,123 @@ namespace DQ8MRSaveManager
         {
             EnsureStyles(skin);
             bool popup = _mode == Mode.Menu || _mode == Mode.Confirm || _mode == Mode.Message;
+            bool picking = _mode == Mode.Pick;
             ToolkitUi.DrawTexture(skin, new Rect(PanelX, PanelY, PanelW, PanelH), ToolkitUi.Texture(skin, "Panel"));
-            GUI.Label(new Rect(PanelX, PanelY + 14f, PanelW, 32f), _mode == Mode.Pick ? (_moving ? "MOVE TO WHICH SLOT?" : "COPY TO WHICH SLOT?") : "SAVE MANAGER", ToolkitUi.Style(skin, "Title"));
-            ToolkitUi.DrawBankSelector(skin, _clicks, RowX, PanelY + 56f, RowW, _bank, !popup);
+            string title = picking ? Verb(false).ToUpper() + " TO WHICH SLOT?" : OnDeletedPage ? "RECENTLY DELETED" : "SAVE MANAGER";
+            GUI.Label(new Rect(PanelX, PanelY + 14f, PanelW, 32f), title, ToolkitUi.Style(skin, "Title"));
+            DrawTabs(skin, popup, picking);
 
             Texture2D cell = ToolkitUi.Texture(skin, "Cell");
             Texture2D focusCell = ToolkitUi.Texture(skin, "CellFocus");
-            for (int i = 0; i < Rows; i++)
+            if (OnDeletedPage)
             {
-                Rect r = new Rect(RowX, RowTop + i * RowStep, RowW, RowH);
-                if (!popup) ToolkitUi.AddClick(_clicks, r, i);
-                bool focus = !popup && i == _cursor;
-                ToolkitUi.DrawTexture(skin, r, focus ? focusCell : cell);
-                DrawRow(r, i, _rows[i], focus);
+                if (_deleted.Count == 0)
+                    GUI.Label(new Rect(RowX + 18f, RowTop + 8f, RowW - 36f, 32f), "Nothing has been deleted yet.", _leftOff);
+                for (int i = 0; i < Rows && _scroll + i < _deleted.Count; i++)
+                {
+                    Rect r = new Rect(RowX, RowTop + i * RowStep, RowW, RowH);
+                    if (!popup) ToolkitUi.AddClick(_clicks, r, i);
+                    bool focus = !popup && _scroll + i == _cursor;
+                    ToolkitUi.DrawTexture(skin, r, focus ? focusCell : cell);
+                    DrawBackupRow(r, _deleted[_scroll + i], focus);
+                }
             }
-            string hint = _mode == Mode.Pick
-                ? "Choose an empty Slot 1-3 on any memory card.     Back: cancel"
+            else
+            {
+                for (int i = 0; i < Rows; i++)
+                {
+                    Rect r = new Rect(RowX, RowTop + i * RowStep, RowW, RowH);
+                    if (!popup) ToolkitUi.AddClick(_clicks, r, i);
+                    bool focus = !popup && i == _cursor;
+                    ToolkitUi.DrawTexture(skin, r, focus ? focusCell : cell);
+                    DrawRow(r, i, _rows[i], focus);
+                }
+            }
+            string hint = picking ? "Choose an empty Slot 1-3 on any memory card.     Back: cancel"
+                : OnDeletedPage ? "Newest " + DeletedShown + " kept saves.     Confirm: restore     Back: close"
                 : "Confirm: options     Back: close";
+            if (OnDeletedPage && _deleted.Count > Rows) hint = (_scroll + 1) + "-" + Math.Min(_scroll + Rows, _deleted.Count) + " of " + _deleted.Count + "     " + hint;
             GUI.Label(new Rect(PanelX, PanelY + PanelH - 44f, PanelW, 28f), hint, ToolkitUi.Style(skin, "Hint"));
 
             if (popup) DrawPopup(skin);
         }
 
+        // The toolkit's four memory card tabs, then our own "Deleted" tab in the same style.
+        private void DrawTabs(object skin, bool popup, bool picking)
+        {
+            ToolkitUi.DrawBankSelector(skin, _clicks, RowX, PanelY + 56f, TabsW, OnDeletedPage ? -1 : _page, !popup);
+            if (picking) return;
+            Rect tab = new Rect(RowX + TabsW + 6f, PanelY + 56f, RowW - TabsW - 6f, 38f);
+            if (!popup) ToolkitUi.AddClick(_clicks, tab, DeletedTabClick);
+            ToolkitUi.DrawTexture(skin, tab, ToolkitUi.Texture(skin, OnDeletedPage ? "CellFocus" : "Cell"));
+            GUI.Label(tab, "Deleted", OnDeletedPage ? _tabDark : _tab);
+        }
+
         private void DrawRow(Rect r, int slot, SaveInfo info, bool focus)
         {
             bool picking = _mode == Mode.Pick;
-            bool isSource = picking && _bank + 1 == _srcBank && slot == _srcSlot;
+            bool isSource = picking && _action != Action.Restore && _page + 1 == _srcBank && slot == _srcSlot;
             bool dim = (info != null && !info.Exists && !picking) || (picking && !IsTarget(slot));
             GUIStyle left = dim ? _leftOff : focus ? _leftDark : _left;
             GUIStyle right = dim ? _rightOff : focus ? _rightDark : _right;
-            Rect topLeft = new Rect(r.x + 18f, r.y + 4f, r.width * 0.54f, 32f);
-            Rect topRight = new Rect(r.x + r.width * 0.56f, r.y + 4f, r.width * 0.44f - 18f, 32f);
-            Rect bottomLeft = new Rect(r.x + 18f, r.y + 36f, r.width * 0.55f - 18f, 32f);
-            Rect bottomRight = new Rect(r.x + r.width * 0.56f, r.y + 36f, r.width * 0.44f - 18f, 32f);
 
             string title = SaveFolder.SlotName(slot);
-            if (isSource) title += _moving ? "   (moving this)" : "   (copying this)";
+            if (isSource) title += _action == Action.Move ? "   (moving this)" : "   (copying this)";
             else if (info != null && info.Readable && info.Cleared) title += "   (Cleared)";
-            GUI.Label(topLeft, title, left);
+            GUI.Label(TopLeft(r), title, left);
 
-            if (info == null)
-            {
-                GUI.Label(bottomLeft, "Reading...", left);
-                return;
-            }
+            if (info == null) { GUI.Label(BottomLeft(r), "Reading...", left); return; }
             if (!info.Exists)
             {
-                GUI.Label(bottomLeft, picking && IsTarget(slot) ? (_moving ? "Empty: move here" : "Empty: copy here") : "Empty", left);
+                GUI.Label(BottomLeft(r), picking && IsTarget(slot) ? "Empty: " + Verb(false) + " here" : "Empty", left);
                 return;
             }
+            DrawSaveLines(r, info, left, right);
+        }
+
+        private void DrawBackupRow(Rect r, BackupEntry e, bool focus)
+        {
+            GUIStyle left = focus ? _leftDark : _left;
+            GUIStyle right = focus ? _rightDark : _right;
+            string title = e.Reason + " " + e.When.ToString("MM-dd HH:mm") + "   from Card " + e.Bank + ", " + SaveFolder.SlotName(e.Slot);
+            if (e.Restored) title += "   (restored)";
+            GUI.Label(new Rect(r.x + 18f, r.y + 4f, r.width * 0.68f, 32f), title, left);
+            if (e.Info == null) { GUI.Label(BottomLeft(r), "Reading...", left); return; }
+            if (!e.Info.Readable) { GUI.Label(BottomLeft(r), "This save can't be read", left); return; }
+            GUI.Label(new Rect(r.x + r.width * 0.68f, r.y + 4f, r.width * 0.32f - 18f, 32f), e.Info.Place, right);
+            GUI.Label(BottomLeft(r), e.Info.Hero + "   Lv " + e.Info.Level + "   " + e.Info.PlayTime, left);
+            GUI.Label(BottomRight(r), "Saved " + e.Info.Modified.ToString("yyyy-MM-dd HH:mm"), right);
+        }
+
+        private static void DrawSaveLines(Rect r, SaveInfo info, GUIStyle left, GUIStyle right)
+        {
             if (!info.Readable)
             {
-                GUI.Label(bottomLeft, "This save can't be read", left);
-                GUI.Label(bottomRight, "Saved " + info.Modified.ToString("yyyy-MM-dd HH:mm"), right);
+                GUI.Label(BottomLeft(r), "This save can't be read", left);
+                GUI.Label(BottomRight(r), "Saved " + info.Modified.ToString("yyyy-MM-dd HH:mm"), right);
                 return;
             }
-            GUI.Label(topRight, info.Place, right);
-            GUI.Label(bottomLeft, info.Hero + "   Lv " + info.Level + "   " + info.PlayTime, left);
-            GUI.Label(bottomRight, "Saved " + info.Modified.ToString("yyyy-MM-dd HH:mm"), right);
+            GUI.Label(new Rect(r.x + r.width * 0.56f, r.y + 4f, r.width * 0.44f - 18f, 32f), info.Place, right);
+            GUI.Label(BottomLeft(r), info.Hero + "   Lv " + info.Level + "   " + info.PlayTime, left);
+            GUI.Label(BottomRight(r), "Saved " + info.Modified.ToString("yyyy-MM-dd HH:mm"), right);
         }
+
+        private static Rect TopLeft(Rect r) { return new Rect(r.x + 18f, r.y + 4f, r.width * 0.54f, 32f); }
+        private static Rect BottomLeft(Rect r) { return new Rect(r.x + 18f, r.y + 36f, r.width * 0.55f - 18f, 32f); }
+        private static Rect BottomRight(Rect r) { return new Rect(r.x + r.width * 0.56f, r.y + 36f, r.width * 0.44f - 18f, 32f); }
 
         // A dialog in the middle of the screen with big, easy-to-read choices.
         private void DrawPopup(object skin)
         {
             // Measure the wrapped text so long messages never run into the buttons.
-            float textH = _popText.CalcHeight(new GUIContent(_popText_), PopW - 60f) + 16f;
+            float textH = _popText.CalcHeight(new GUIContent(_popTextValue), PopW - 60f) + 16f;
             float h = 40f + textH + _popItems.Length * PopItemStep + 16f;
             float x = (1280f - PopW) / 2f;
             float y = (720f - h) / 2f;
             Texture2D dim = ToolkitUi.Texture(skin, "Dim");
             if (dim != null) ToolkitUi.DrawTexture(skin, new Rect(-200f, -200f, 1680f, 1120f), dim);
             ToolkitUi.DrawTexture(skin, new Rect(x, y, PopW, h), ToolkitUi.Texture(skin, "Panel"));
-            GUI.Label(new Rect(x + 30f, y + 28f, PopW - 60f, textH), _popText_, _popText);
+            GUI.Label(new Rect(x + 30f, y + 28f, PopW - 60f, textH), _popTextValue, _popText);
 
             Texture2D cell = ToolkitUi.Texture(skin, "Cell");
             Texture2D focusCell = ToolkitUi.Texture(skin, "CellFocus");
@@ -428,6 +609,8 @@ namespace DQ8MRSaveManager
             _popItem = Sized(ToolkitUi.Style(skin, "TextLeft"), 22, TextAnchor.MiddleCenter);
             _popItemDark = Sized(ToolkitUi.Style(skin, "TextLeftDark"), 22, TextAnchor.MiddleCenter);
             _popItemOff = Sized(ToolkitUi.Style(skin, "TextLeftOff"), 22, TextAnchor.MiddleCenter);
+            _tab = Sized(ToolkitUi.Style(skin, "TextLeft"), 16, TextAnchor.MiddleCenter);
+            _tabDark = Sized(ToolkitUi.Style(skin, "TextLeftDark"), 16, TextAnchor.MiddleCenter);
         }
 
         private static GUIStyle Sized(GUIStyle s, int size, TextAnchor? anchor)
