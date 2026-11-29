@@ -6,11 +6,11 @@ namespace DQ8MRSaveManager
 {
     // The Save Manager screen, opened from the in-game Misc menu.
     //
-    // Flow (0.4.0):
+    // Flow (0.5.0):
     //   Browse   pick a memory card and a save, Confirm opens the pop-up menu
-    //   Menu     Copy / Delete / Cancel
-    //   Pick     choose an empty Slot 1-3 on any card for the copy
-    //   Confirm  "Copy ... to ...?" or "Delete ...?"  Yes / No (No is selected first)
+    //   Menu     Copy / Move / Delete / Cancel
+    //   Pick     choose an empty Slot 1-3 on any card for the copy or move
+    //   Confirm  "Copy/Move ... to ...?" or "Delete ...?"  Yes / No (No is selected first)
     //   Message  the result, OK closes it
     //
     // It plugs into the toolkit as an ISubScreen: the Misc menu calls Enter once, then Tick every frame until Tick
@@ -46,6 +46,7 @@ namespace DQ8MRSaveManager
         private SaveInfo _srcInfo;
         private int _dstBank, _dstSlot;
         private bool _deleting; // which question the Confirm pop-up is asking
+        private bool _moving;   // the Pick screen is choosing a place to move to (otherwise to copy to)
         private const int Deletable = 4; // Slots 1-3 and the quick save; the autosave has a companion file (slot 5)
 
         public void Enter()
@@ -159,10 +160,10 @@ namespace DQ8MRSaveManager
             bool canCopy = _cursor < Copyable && info.Readable;
             bool canDelete = _cursor < Deletable;
             string text = Describe(info, _srcBank, _srcSlot);
-            if (_cursor == Deletable) text += "\nThe autosave can't be copied or deleted yet.";
-            else if (_cursor >= Copyable) text += "\nQuick saves can't be copied yet.";
-            else if (!info.Readable) text += "\nThis save can't be read, so it can't be copied.";
-            OpenPopup(Mode.Menu, text, new[] { "Copy", "Delete", "Cancel" }, new[] { canCopy, canDelete, true }, canCopy ? 0 : canDelete ? 1 : 2);
+            if (_cursor == Deletable) text += "\nThe autosave can't be copied, moved or deleted yet.";
+            else if (_cursor >= Copyable) text += "\nQuick saves can't be copied or moved yet.";
+            else if (!info.Readable) text += "\nThis save can't be read, so it can't be copied or moved.";
+            OpenPopup(Mode.Menu, text, new[] { "Copy", "Move", "Delete", "Cancel" }, new[] { canCopy, canCopy, canDelete, true }, canCopy ? 0 : 3);
             return true;
         }
 
@@ -170,7 +171,7 @@ namespace DQ8MRSaveManager
         {
             if (cancel)
             {
-                MelonLogger.Msg("save manager: copy cancelled");
+                MelonLogger.Msg("save manager: " + (_moving ? "move" : "copy") + " cancelled");
                 _mode = Mode.Browse;
                 _cursor = _srcSlot;
                 if (_bank + 1 != _srcBank) { _bank = _srcBank - 1; StartReading(); }
@@ -189,10 +190,10 @@ namespace DQ8MRSaveManager
             _dstBank = _bank + 1;
             _dstSlot = _cursor;
             _deleting = false;
-            MelonLogger.Msg("save manager: copy target card " + _dstBank + " " + SaveFolder.SlotName(_dstSlot));
+            MelonLogger.Msg("save manager: " + (_moving ? "move" : "copy") + " target card " + _dstBank + " " + SaveFolder.SlotName(_dstSlot));
             OpenPopup(Mode.Confirm,
-                "Copy " + _srcInfo.Hero + " Lv " + _srcInfo.Level + " (Memory Card " + _srcBank + ", " + SaveFolder.SlotName(_srcSlot) + ")\nto Memory Card " + _dstBank + ", " + SaveFolder.SlotName(_dstSlot) + "?",
-                new[] { "Yes, copy", "No" }, new[] { true, true }, 1);
+                (_moving ? "Move " : "Copy ") + _srcInfo.Hero + " Lv " + _srcInfo.Level + " (Memory Card " + _srcBank + ", " + SaveFolder.SlotName(_srcSlot) + ")\nto Memory Card " + _dstBank + ", " + SaveFolder.SlotName(_dstSlot) + "?",
+                new[] { _moving ? "Yes, move" : "Yes, copy", "No" }, new[] { true, true }, 1);
         }
 
         private void TickPopup(int dy, bool confirm, bool cancel, int click)
@@ -222,9 +223,10 @@ namespace DQ8MRSaveManager
             if (was == Mode.Message) { _mode = Mode.Browse; return; }
             if (was == Mode.Menu)
             {
-                if (chosen && item == "Copy")
+                if (chosen && (item == "Copy" || item == "Move"))
                 {
-                    MelonLogger.Msg("save manager: copy from card " + _srcBank + " " + SaveFolder.SlotName(_srcSlot) + "; choosing a target");
+                    _moving = item == "Move";
+                    MelonLogger.Msg("save manager: " + (_moving ? "move" : "copy") + " from card " + _srcBank + " " + SaveFolder.SlotName(_srcSlot) + "; choosing a target");
                     _mode = Mode.Pick;
                     _cursor = FirstTarget();
                     return;
@@ -257,16 +259,19 @@ namespace DQ8MRSaveManager
             }
             if (was == Mode.Confirm)
             {
-                if (!chosen || item != "Yes, copy")
+                if (!chosen || (item != "Yes, copy" && item != "Yes, move"))
                 {
-                    MelonLogger.Msg("save manager: copy not confirmed");
+                    MelonLogger.Msg("save manager: " + (_moving ? "move" : "copy") + " not confirmed");
                     _mode = Mode.Pick;
                     return;
                 }
-                string problem = FileOps.Copy(_srcBank, _srcSlot, _dstBank, _dstSlot);
+                string problem = _moving
+                    ? FileOps.Move(_srcBank, _srcSlot, _dstBank, _dstSlot)
+                    : FileOps.Copy(_srcBank, _srcSlot, _dstBank, _dstSlot);
                 StartReading();
                 _cursor = _dstSlot;
-                ShowMessage(problem ?? "Copied to Memory Card " + _dstBank + ", " + SaveFolder.SlotName(_dstSlot) + ".");
+                string where = "Memory Card " + _dstBank + ", " + SaveFolder.SlotName(_dstSlot);
+                ShowMessage(problem ?? (_moving ? "Moved to " + where + ". The original is kept in the SaveManagerBackups folder." : "Copied to " + where + "."));
             }
         }
 
@@ -323,7 +328,7 @@ namespace DQ8MRSaveManager
             EnsureStyles(skin);
             bool popup = _mode == Mode.Menu || _mode == Mode.Confirm || _mode == Mode.Message;
             ToolkitUi.DrawTexture(skin, new Rect(PanelX, PanelY, PanelW, PanelH), ToolkitUi.Texture(skin, "Panel"));
-            GUI.Label(new Rect(PanelX, PanelY + 14f, PanelW, 32f), _mode == Mode.Pick ? "COPY TO WHICH SLOT?" : "SAVE MANAGER", ToolkitUi.Style(skin, "Title"));
+            GUI.Label(new Rect(PanelX, PanelY + 14f, PanelW, 32f), _mode == Mode.Pick ? (_moving ? "MOVE TO WHICH SLOT?" : "COPY TO WHICH SLOT?") : "SAVE MANAGER", ToolkitUi.Style(skin, "Title"));
             ToolkitUi.DrawBankSelector(skin, _clicks, RowX, PanelY + 56f, RowW, _bank, !popup);
 
             Texture2D cell = ToolkitUi.Texture(skin, "Cell");
@@ -357,7 +362,7 @@ namespace DQ8MRSaveManager
             Rect bottomRight = new Rect(r.x + r.width * 0.56f, r.y + 36f, r.width * 0.44f - 18f, 32f);
 
             string title = SaveFolder.SlotName(slot);
-            if (isSource) title += "   (copying this)";
+            if (isSource) title += _moving ? "   (moving this)" : "   (copying this)";
             else if (info != null && info.Readable && info.Cleared) title += "   (Cleared)";
             GUI.Label(topLeft, title, left);
 
@@ -368,7 +373,7 @@ namespace DQ8MRSaveManager
             }
             if (!info.Exists)
             {
-                GUI.Label(bottomLeft, picking && IsTarget(slot) ? "Empty: copy here" : "Empty", left);
+                GUI.Label(bottomLeft, picking && IsTarget(slot) ? (_moving ? "Empty: move here" : "Empty: copy here") : "Empty", left);
                 return;
             }
             if (!info.Readable)

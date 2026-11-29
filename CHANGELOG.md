@@ -2,6 +2,13 @@
 
 John has the ideas, designs and tests; Claude writes the code.
 
+## 0.5.0 (2026-11-29) — Move
+
+- The pop-up menu now offers Copy, Move, Delete and Cancel.
+- Move works like Copy (choose an empty Slot 1–3 on any memory card, confirm with No selected first), then clears the original slot.
+- The original isn't erased: it goes into `SaveManagerBackups`, the same as Delete. If the copy step fails for any reason, the original stays exactly where it was.
+- When Copy and Move aren't available (quick saves), the menu starts on Cancel.
+
 ## 0.4.0 (2026-11-29) — Delete
 
 - The pop-up menu now offers Copy, Delete and Cancel.

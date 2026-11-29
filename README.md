@@ -2,7 +2,7 @@
 
 A [MelonLoader](https://github.com/LavaGang/MelonLoader) mod for **Dragon Quest VIII: Masterpiece Reborn** that adds save management **inside the game's own menus**: delete, copy and move saves between slots and memory cards, so it feels like part of the game rather than an outside tool.
 
-> **Status: early development.** Version 0.4.0 can copy a save into an empty slot on any memory card and delete saves, from the in-game Misc menu. It never overwrites anything, and deleted saves are moved to a backup folder rather than erased.
+> **Status: early development.** Version 0.5.0 can copy or move a save into an empty slot on any memory card and delete saves, from the in-game Misc menu. It never overwrites anything, and deleted saves are moved to a backup folder rather than erased.
 
 ## Who made this
 
@@ -13,7 +13,7 @@ John ([cloudhaacker](https://github.com/cloudhaacker)) has the ideas, does the d
 **First:**
 - Copy a save to another slot or memory card (0.3.0: into empty slots)
 - Delete a save, with an "Are you sure?" prompt (0.4.0: moved to a backup folder, restorable)
-- Move a save to another slot or memory card
+- Move a save to another slot or memory card (0.5.0: into empty slots; the original is kept as a backup)
 
 **Later:**
 - Overwriting a slot on purpose, with an extra acknowledgement and an automatic backup
@@ -35,6 +35,7 @@ John ([cloudhaacker](https://github.com/cloudhaacker)) has the ideas, does the d
 | 0.2.0 | "Save manager" row in the Misc menu opens a view-only screen of every memory card's saves | Tested on the AYN Thor (Wine 11, with DualScreenBridge running) 2026-11-29: works |
 | 0.3.0 | Pop-up menu; copy Slot 1–3 saves into empty Slots 1–3 on any card, verified byte for byte | Tested on Windows 11 2026-11-29: copied save loads and plays |
 | 0.4.0 | Delete: moves the save into `SaveManagerBackups`, with a note on how to restore it | Tested on Windows 11 and the AYN Thor 2026-11-29: delete works, restoring by hand works |
+| 0.5.0 | Move: verified copy, then the original goes to `SaveManagerBackups` | Built, waiting for test |
 
 See [CHANGELOG.md](CHANGELOG.md) for details and [HANDOFF.md](HANDOFF.md) for the full project state.
 

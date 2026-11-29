@@ -3,12 +3,13 @@
 Read this first when picking the project up in a new session.
 
 ## Current state (2026-11-28)
-- Latest DLL: **0.4.0** (Delete = move to SaveManagerBackups). Tested 2026-11-29: Windows deleted card 3 Slot 1 into `SaveManagerBackups/2026-11-29_10-57-31/card3/`, John moved it back by hand and the game showed it again; "No" at the confirm left it alone. Thor: card 2 Slot 2 deleted, backup present in the Wine prefix. No errors either side.
+- Latest DLL: **0.5.0** (Move). Built, untested.
+- 0.4.0 (Delete = move to SaveManagerBackups) tested 2026-11-29: Windows deleted card 3 Slot 1 into `SaveManagerBackups/2026-11-29_10-57-31/card3/`, John moved it back by hand and the game showed it again; "No" at the confirm left it alone. Thor: card 2 Slot 2 deleted, backup present in the Wine prefix. No errors either side.
 - 0.3.0 (Copy into empty Slots 1-3) tested on Windows 11 2026-11-29: copied card 1 Slot 3 to card 3 Slot 1 (73200 bytes, identical), loaded the copy from card 3 and played (the game then wrote its own autosave on card 3), "No" at the confirm wrote nothing, Autosave showed Copy greyed. Thor test of 0.3.0 still to do.
 - 0.2.0 (view-only Save Manager screen in the Misc menu) tested on the Thor 2026-11-29 (Wine 11, alongside DualScreenBridge 0.7.0): row added, screen opened on the active card (2), cards 1-4 switched, Back closed it, game played normally afterwards (walking, battles, maps); John: everything fits. No warnings, no crashes. Wine save folder: `C:/users/steamuser/AppData/LocalLow/Square Enix/DQ8MR`. 0.1.0 (save report) tested on Windows 11 2026-11-28: works; all 8 saves read with valid checksums, names, levels, times and places.
 - License: MIT (John's choice, 2026-11-28).
 - Log prefix is `[DQ8MR_Save_Manager]` (MelonLoader turns spaces into underscores).
-- Next: 0.5.0 Move (copy + original to backups), then 0.6.0 Recently deleted with Restore. John is asking on Discord for a cleared save to confirm the Cleared badge.
+- Next: John tests 0.5.0. Then 0.6.0 Recently deleted with Restore. John is asking on Discord for a cleared save to confirm the Cleared badge.
 - Polish to do later: on the Thor card 1's quick save and slot 5 are both a blank placeholder (hero "Hero" Lv 2, 0:00, map 0 "no.0 NoName", same 2026-10-28 23:30:45 time); the screen shows the raw "no.0 NoName" for it.
 - Game code: John uploaded a newer Managed folder 2026-11-28 (toolkit build 2026-11-20, 769 types, `Assembly-CSharp.dll` 9.8 MB). Save paths and `TitleLoadScreen.Enter(bool)` unchanged, so 0.1.0 needs no rebuild.
 - After that: choose the hook point together (title Load screen, in-game save screen, or a Mod Options entry) and show John a mock-up before building any screen.
@@ -39,6 +40,7 @@ Read this first when picking the project up in a new session.
 - Toolkit screens draw with Unity IMGUI via `OverlaySkin`, not NGUI.
 
 ## Release history
+- 0.5.0 (2026-11-29): `FileOps.Move` = `Copy` (all its checks) then `MoveToBackup` of the original and its `.ds3party`; if Copy refuses, nothing else happens. Menu Copy/Move/Delete/Cancel; when Copy/Move are unavailable the cursor starts on Cancel.
 - 0.4.0 (2026-11-29): `FileOps.Delete` (Slots 1-3 and quick save; not the autosave): `File.Move` into `SaveManagerBackups/<yyyy-MM-dd_HH-mm-ss>/card<N>/` (unique name if taken), verifies the original is gone and the backup has the same size, moves the `.ds3party` too, appends to `where-these-came-from.txt`. Menu Copy/Delete/Cancel; delete confirm defaults to No. Pop-up height uses `GUIStyle.CalcHeight`.
 - 0.3.0 (2026-11-29): `FileOps.Copy`: refuses unless destination absent (checked twice); reads source, checks it with the game's `CheckFile`, writes `<dst>.smtmp` (CreateNew), reads back and compares bytes, renames to dst, keeps the source's write time, re-checks; carries `.ds3party`, moves a stale destination `.ds3party` to `SaveManagerBackups/<time>/cardN/`. Screen modes Browse/Menu/Pick/Confirm/Message; Confirm defaults to No. Build now also references UnityEngine.TextRenderingModule; the game's mscorlib has no `Flush(bool)`.
 - 0.2.0 (2026-11-28): Harmony postfix on `MiscScreen.BuildOptions` inserts a `MiscScreen.Option("Save manager", null, screen)` before "Quit to Title". `SaveManagerScreen` (ISubScreen) mirrors the toolkit Save screen layout (panel 760x554 at 260,83; `SaveScreen.DrawBankSelector`; 5 rows of 70 every 80), reads one slot per frame, logs open/close/card/pick. Tick returns false on Back. Any exception closes the screen and logs once.

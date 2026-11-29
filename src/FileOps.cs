@@ -81,6 +81,34 @@ namespace DQ8MRSaveManager
             MelonLogger.Msg("copy: party file copied too (" + data.Length + " bytes)");
         }
 
+        // Moves a Slot 1-3 save to an empty Slot 1-3 on any card: first the verified Copy above, then the original (and its
+        // party file) goes into SaveManagerBackups, so even a move never erases anything. If the copy fails, the original
+        // is left exactly where it was. Returns null on success, or a short reason the player can read.
+        public static string Move(int srcBank, int srcSlot, int dstBank, int dstSlot)
+        {
+            string what = "card " + srcBank + " " + SaveFolder.SlotName(srcSlot) + " -> card " + dstBank + " " + SaveFolder.SlotName(dstSlot);
+            MelonLogger.Msg("move: start " + what);
+            string problem = Copy(srcBank, srcSlot, dstBank, dstSlot);
+            if (problem != null)
+            {
+                MelonLogger.Msg("move: stopped, the copy did not happen; the original is untouched");
+                return problem;
+            }
+            string src = SaveFolder.SlotFile(srcBank, srcSlot);
+            try
+            {
+                string kept = MoveToBackup(src, srcBank, "original of " + what + " (moved)");
+                if (File.Exists(src + PartySuffix)) MoveToBackup(src + PartySuffix, srcBank, "party file of the moved save");
+                MelonLogger.Msg("move: done " + what + "; the original is kept at " + kept);
+                return null;
+            }
+            catch (Exception e)
+            {
+                MelonLogger.Error("move: the copy worked but the original could not be cleared: " + e);
+                return "The save was copied, but the original could not be cleared, so it is in both slots now.";
+            }
+        }
+
         // Deletes card bank slot slot (cards 1-4; Slots 1-3 and the quick save) by moving the file, and its party file if
         // any, into SaveManagerBackups/<date-time>/card<N>/. Nothing is erased. Returns null on success, or a short reason
         // the player can read.
