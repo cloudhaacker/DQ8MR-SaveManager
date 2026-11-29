@@ -28,7 +28,7 @@ namespace DQ8MRSaveManager
         {
             string src = SaveFolder.SlotFile(srcBank, srcSlot);
             string dst = SaveFolder.SlotFile(dstBank, dstSlot);
-            string what = "card " + srcBank + " " + SaveFolder.SlotName(srcSlot) + " -> card " + dstBank + " " + SaveFolder.SlotName(dstSlot);
+            string what = SaveFolder.CardLabel(srcBank) + " " + SaveFolder.SlotName(srcSlot) + " -> " + SaveFolder.CardLabel(dstBank) + " " + SaveFolder.SlotName(dstSlot);
             MelonLogger.Msg("copy: start " + what);
             if (srcSlot > 2 || dstSlot > 2) return Fail(what, "only Slots 1-3 can be copied in this version", "Only Slots 1 to 3 can be copied.");
             if (src == dst) return Fail(what, "same slot", "That is the same slot.");
@@ -41,7 +41,7 @@ namespace DQ8MRSaveManager
         public static string Restore(string backup, int fromSlot, int dstBank, int dstSlot)
         {
             string dst = SaveFolder.SlotFile(dstBank, dstSlot);
-            string what = backup + " -> card " + dstBank + " " + SaveFolder.SlotName(dstSlot);
+            string what = backup + " -> " + SaveFolder.CardLabel(dstBank) + " " + SaveFolder.SlotName(dstSlot);
             MelonLogger.Msg("restore: start " + what);
             if (dstSlot > 3 || (dstSlot == 3) != (fromSlot == 3))
                 return Fail(what, "slot kinds differ (from " + fromSlot + " to " + dstSlot + ")", "A quick save can only go back to a quick save slot.");
@@ -111,7 +111,7 @@ namespace DQ8MRSaveManager
         // is left exactly where it was. Returns null on success, or a short reason the player can read.
         public static string Move(int srcBank, int srcSlot, int dstBank, int dstSlot)
         {
-            string what = "card " + srcBank + " " + SaveFolder.SlotName(srcSlot) + " -> card " + dstBank + " " + SaveFolder.SlotName(dstSlot);
+            string what = SaveFolder.CardLabel(srcBank) + " " + SaveFolder.SlotName(srcSlot) + " -> " + SaveFolder.CardLabel(dstBank) + " " + SaveFolder.SlotName(dstSlot);
             MelonLogger.Msg("move: start " + what);
             string problem = Copy(srcBank, srcSlot, dstBank, dstSlot);
             if (problem != null)
@@ -140,7 +140,7 @@ namespace DQ8MRSaveManager
         public static string Delete(int bank, int slot)
         {
             string path = SaveFolder.SlotFile(bank, slot);
-            string what = "card " + bank + " " + SaveFolder.SlotName(slot);
+            string what = SaveFolder.CardLabel(bank) + " " + SaveFolder.SlotName(slot);
             MelonLogger.Msg("delete: start " + what);
             if (slot > 3) { MelonLogger.Msg("delete: refused " + what + ": autosave and its companion are not deletable in this version"); return "The autosave can't be deleted yet."; }
             if (!File.Exists(path)) { MelonLogger.Msg("delete: refused " + what + ": already empty"); return "That slot is already empty."; }

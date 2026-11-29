@@ -17,6 +17,7 @@ namespace DQ8MRSaveManager
         public string Reason = "Backup"; // "Deleted", "Moved away" or "Backup"
         public bool Restored;   // restored at least once already (the backup stays either way)
         public SaveInfo Info;   // read later, one file per frame
+        public string[] Text;   // the game's own preview text: line1, line2, place
     }
 
     // Reads SaveManagerBackups: SaveManagerBackups/<yyyy-MM-dd_HH-mm-ss>/card<N>/savedata<slot>[_n].bin, plus each folder's

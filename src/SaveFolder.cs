@@ -38,6 +38,12 @@ namespace DQ8MRSaveManager
             return Path.Combine(BankFolder(bank), "savedata" + slot + ".bin");
         }
 
+        // The game numbers memory cards from 0 ("Memory Card 0" is the main folder); bank here is 1-4.
+        public static string CardLabel(int bank)
+        {
+            return "Memory Card " + (bank - 1);
+        }
+
         public static string SlotName(int slot)
         {
             switch (slot)
@@ -58,7 +64,7 @@ namespace DQ8MRSaveManager
             return GameApi.Safe(() =>
             {
                 int raw = Convert.ToInt32(GameApi.Get(null, GameApi.Find("iTitleUI"), "backupSaveSetting"));
-                return (raw <= 1 ? 1 : raw) + " (raw " + raw + ")";
+                return CardLabel(raw <= 1 ? 1 : raw) + " (raw " + raw + ")";
             });
         }
 

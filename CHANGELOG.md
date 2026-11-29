@@ -2,6 +2,14 @@
 
 John has the ideas, designs and tests; Claude writes the code.
 
+## 0.6.1 (2026-11-29) — Looks like the game's own screens
+
+- Memory cards are numbered 0–3, like the game's Save, Load and New Game screens (earlier versions said 1–4). Messages and the log use the same numbers.
+- The four memory card tabs are the game's own, full width and easy to read, exactly as on its Save screen.
+- Rows use the game's own wording and layout: "Slot 1  (Memory Card 0)", "Lv. 6", "2:09", "Empty", the place in the middle, "(read-only)" on the autosave. The text comes from the toolkit itself, so it stays matched (and translated) if the toolkit changes.
+- Recently deleted is now a button under the slot list showing how many saves are kept, e.g. "Recently deleted (2)". Right from Memory Card 3 still goes there; the button (or Back to memory cards) returns.
+- No change to how copying, moving, deleting or restoring works.
+
 ## 0.6.0 (2026-11-29) — Recently deleted and Restore
 
 - New "Deleted" tab after Memory Card 4 (left/right reaches it too). It lists the 10 newest saves kept in `SaveManagerBackups`, newest first: deleted saves and the originals left behind by Move, with where they came from and when.

@@ -37,6 +37,7 @@ John ([cloudhaacker](https://github.com/cloudhaacker)) has the ideas, does the d
 | 0.4.0 | Delete: moves the save into `SaveManagerBackups`, with a note on how to restore it | Tested on Windows 11 and the AYN Thor 2026-11-29: delete works, restoring by hand works |
 | 0.5.0 | Move: verified copy, then the original goes to `SaveManagerBackups` | Tested on Windows 11 2026-11-29: works |
 | 0.6.0 | Deleted page: the 10 newest kept saves, with Restore | Tested on Windows 11 2026-11-29: restore works; tab labels need a fix |
+| 0.6.1 | Matches the game's own screens: Memory Card 0–3, the game's tabs and row wording, Recently deleted as a button | Built, waiting for test |
 
 See [CHANGELOG.md](CHANGELOG.md) for details and [HANDOFF.md](HANDOFF.md) for the full project state.
 
@@ -49,9 +50,9 @@ See [CHANGELOG.md](CHANGELOG.md) for details and [HANDOFF.md](HANDOFF.md) for th
 
 ## Restoring a deleted save
 
-In game: open the Save Manager, go to the **Deleted** tab (after Memory Card 4), pick the save and choose Restore.
+In game: open the Save Manager, choose **Recently deleted** under the slot list, pick the save and choose Restore.
 
-By hand: deleted saves are never erased. They are moved into the `SaveManagerBackups` folder inside the game's save folder (on Windows `%USERPROFILE%\AppData\LocalLow\Square Enix\DQ8MR`), one folder per delete, named by date and time. Each one has a `where-these-came-from.txt` listing the original path. To restore a save, close the game and move the file back to that path.
+By hand: deleted saves are never erased. They are moved into the `SaveManagerBackups` folder inside the game's save folder (on Windows `%USERPROFILE%\AppData\LocalLow\Square Enix\DQ8MR`), one folder per delete, named by date and time. Inside, `card1` to `card4` hold saves from the game's Memory Card 0 to 3. Each one has a `where-these-came-from.txt` listing the original path. To restore a save, close the game and move the file back to that path.
 
 ## How it works
 

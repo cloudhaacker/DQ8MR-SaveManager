@@ -14,6 +14,8 @@ namespace DQ8MRSaveManager
         public static bool Ready;
         public static Type NavType, ClicksType, SkinType;
         private static MethodInfo navRead, navReset, clicksAdd, clicksTake, skinDraw, bankSelector, currentBank;
+        private static MethodInfo slotTitle, describe, drawLabel, locM;
+        private static object modLog;
         private static FieldInfo optionsField, optionMethod;
         private static ConstructorInfo optionCtor;
 
@@ -36,6 +38,12 @@ namespace DQ8MRSaveManager
                 if (skinDraw == null) throw new Exception("OverlaySkin.Draw missing");
                 bankSelector = Method(save, "DrawBankSelector", 7);
                 currentBank = Method(save, "get_CurrentBank", 0);
+                // The game's own row wording and label drawing, so our rows read exactly like its Save screen.
+                slotTitle = Method(save, "SlotTitle", 2);
+                describe = Method(save, "Describe", 5);
+                drawLabel = Method(Need("DQ8MR.Mods.Toolkit.PartyTabs"), "DrawLabel", 4);
+                locM = Need("DQ8MR.Mods.Toolkit.Loc").GetMethod("M", All, null, new[] { typeof(string) }, null);
+                modLog = Need("DQ8MR.Mods.Toolkit.ModLog").GetField("Main", All).GetValue(null);
                 optionsField = misc.GetField("_options", All);
                 optionMethod = option.GetField("Method", All);
                 if (optionsField == null || optionMethod == null) throw new Exception("MiscScreen options missing");
@@ -94,6 +102,27 @@ namespace DQ8MRSaveManager
 
         // 1 to 4, the memory card the game is pointed at.
         public static int CurrentBank() { return (int)currentBank.Invoke(null, null); }
+
+        // "Slot 1  (Memory Card 0)" etc. bankIndex is the game's card number (0-3), slot 0-4.
+        public static string SlotTitle(int bankIndex, int slot) { return (string)slotTitle.Invoke(null, new object[] { bankIndex, slot }); }
+
+        // The game's two preview lines and place for a save file ("Empty" when there is none).
+        public static void Describe(string path, out string line1, out string line2, out string place)
+        {
+            object[] args = { path, modLog, null, null, null };
+            describe.Invoke(null, args);
+            line1 = args[2] as string ?? "";
+            line2 = args[3] as string ?? "";
+            place = args[4] as string ?? "";
+        }
+
+        public static void DrawLabel(Rect r, string text, GUIStyle style, bool flag) { drawLabel.Invoke(null, new object[] { r, text ?? "", style, flag }); }
+
+        // The toolkit's translation lookup; returns the text itself when it has no translation.
+        public static string Loc(string text)
+        {
+            try { return (string)locM.Invoke(null, new object[] { text }) ?? text; } catch (Exception) { return text; }
+        }
 
         public static Texture2D Texture(object skin, string name) { return (Texture2D)SkinType.GetField(name, All).GetValue(skin); }
         public static GUIStyle Style(object skin, string name) { return (GUIStyle)SkinType.GetField(name, All).GetValue(skin); }
