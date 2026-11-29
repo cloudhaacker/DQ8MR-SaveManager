@@ -38,8 +38,8 @@ John ([cloudhaacker](https://github.com/cloudhaacker)) has the ideas, does the d
 | 0.5.0 | Move: verified copy, then the original goes to `SaveManagerBackups` | Tested on Windows 11 2026-11-29: works |
 | 0.6.0 | Deleted page: the 10 newest kept saves, with Restore | Tested on Windows 11 2026-11-29: restore works; tab labels need a fix |
 | 0.6.1 | Matches the game's own screens: Memory Card 0–3, the game's tabs and row wording, Recently deleted as a button | Works on Windows and the Thor |
-| 0.6.2 | Originals of moves kept separately (`SaveManagerBackups/moved`); Delete forever on one kept save; Empty recently deleted. Erasing always asks twice | Works on Windows (2026-11-29) |
-| 0.6.3 | Controller-friendly buttons: down past the rows reaches Recently deleted, Back and Empty; left/right moves between them and on to the next page | Built, waiting for test |
+| 0.6.2 | Originals of moves kept separately (`SaveManagerBackups/moved`); Delete forever on one kept save; Empty recently deleted. Erasing always asks twice | Works on Windows and the Thor (2026-11-29) |
+| 0.6.3 | Controller-friendly buttons: down past the rows reaches Recently deleted, Back and Empty; left/right moves between them and on to the next page | Works on the Thor (2026-11-29) |
 
 See [CHANGELOG.md](CHANGELOG.md) for details and [HANDOFF.md](HANDOFF.md) for the full project state.
 
