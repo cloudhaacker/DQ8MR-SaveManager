@@ -10,11 +10,11 @@ using UnityEngine;
 
 namespace DQ8MRSaveManager
 {
-    // Release 0.3.0: the Save Manager screen in the Misc menu shows the saves and can copy Slot 1-3 saves into empty
-    // Slots 1-3 on any memory card. Nothing is ever overwritten. The log lists every slot as before.
+    // Release 0.4.0: the Save Manager screen in the Misc menu shows the saves, copies Slot 1-3 saves into empty Slots 1-3
+    // on any memory card, and deletes saves by moving them into SaveManagerBackups. Nothing is ever overwritten or erased.
     public class SaveManagerMod : MelonMod
     {
-        public const string Version = "0.3.0";
+        public const string Version = "0.4.0";
         private const BindingFlags Statics = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
         // Same settle time DualScreenBridge uses around save loads; reading files is harmless, but there is no hurry.
         private const float SettleSeconds = 2.5f;
@@ -26,7 +26,7 @@ namespace DQ8MRSaveManager
         // Late initialize runs once Unity and the game's own code are ready (DualScreenBridge starts here too).
         public override void OnLateInitializeMelon()
         {
-            MelonLogger.Msg("DQ8MR Save Manager " + Version + " (copies into empty slots only; never overwrites)");
+            MelonLogger.Msg("DQ8MR Save Manager " + Version + " (never overwrites; deleted saves go to SaveManagerBackups)");
             MelonLogger.Msg("platform " + Application.platform + ", OS " + SystemInfo.operatingSystem);
             MelonLogger.Msg("save folder: " + SaveFolder.Root);
             LogFolder();

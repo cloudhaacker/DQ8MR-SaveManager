@@ -81,13 +81,57 @@ namespace DQ8MRSaveManager
             MelonLogger.Msg("copy: party file copied too (" + data.Length + " bytes)");
         }
 
-        public static void MoveToBackup(string path, int bank, string why)
+        // Deletes card bank slot slot (cards 1-4; Slots 1-3 and the quick save) by moving the file, and its party file if
+        // any, into SaveManagerBackups/<date-time>/card<N>/. Nothing is erased. Returns null on success, or a short reason
+        // the player can read.
+        public static string Delete(int bank, int slot)
         {
-            string folder = Path.Combine(Path.Combine(BackupRoot, DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss")), "card" + bank);
+            string path = SaveFolder.SlotFile(bank, slot);
+            string what = "card " + bank + " " + SaveFolder.SlotName(slot);
+            MelonLogger.Msg("delete: start " + what);
+            if (slot > 3) { MelonLogger.Msg("delete: refused " + what + ": autosave and its companion are not deletable in this version"); return "The autosave can't be deleted yet."; }
+            if (!File.Exists(path)) { MelonLogger.Msg("delete: refused " + what + ": already empty"); return "That slot is already empty."; }
+            try
+            {
+                long size = new FileInfo(path).Length;
+                string target = MoveToBackup(path, bank, "deleted " + what);
+                if (File.Exists(path) || !File.Exists(target) || new FileInfo(target).Length != size)
+                {
+                    MelonLogger.Error("delete: " + what + " did not move cleanly (original still there: " + File.Exists(path) + ", backup there: " + File.Exists(target) + ")");
+                    return "The save could not be moved to the backups. Check the log.";
+                }
+                string party = path + PartySuffix;
+                if (File.Exists(party)) MoveToBackup(party, bank, "party file of deleted " + what);
+                MelonLogger.Msg("delete: done " + what + "; the save is kept at " + target);
+                return null;
+            }
+            catch (Exception e)
+            {
+                MelonLogger.Error("delete: " + what + " failed: " + e);
+                return "The delete failed: " + e.GetType().Name + ". The save was not removed.";
+            }
+        }
+
+        // Moves a file into this minute's backup folder (renaming, never copying and erasing) and notes where it came from
+        // in that folder's "where-these-came-from.txt". Returns the backup path.
+        public static string MoveToBackup(string path, int bank, string why)
+        {
+            string stamp = Path.Combine(BackupRoot, DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss"));
+            string folder = Path.Combine(stamp, "card" + bank);
             Directory.CreateDirectory(folder);
-            string target = Path.Combine(folder, Path.GetFileName(path));
+            string name = Path.GetFileName(path);
+            string target = Path.Combine(folder, name);
+            for (int n = 2; File.Exists(target); n++) target = Path.Combine(folder, Path.GetFileNameWithoutExtension(name) + "_" + n + Path.GetExtension(name));
             File.Move(path, target);
+            try
+            {
+                File.AppendAllText(Path.Combine(stamp, "where-these-came-from.txt"),
+                    DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + why + "\r\n    was: " + path + "\r\n    now: " + target + "\r\n" +
+                    "    To restore it, move it back to the 'was' path while the game is closed.\r\n");
+            }
+            catch (Exception) { }
             MelonLogger.Msg("backup: moved " + path + " to " + target + " (" + why + ")");
+            return target;
         }
 
         private static byte[] ReadAll(string path)

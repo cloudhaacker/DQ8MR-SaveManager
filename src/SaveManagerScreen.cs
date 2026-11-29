@@ -6,11 +6,11 @@ namespace DQ8MRSaveManager
 {
     // The Save Manager screen, opened from the in-game Misc menu.
     //
-    // Flow (0.3.0):
+    // Flow (0.4.0):
     //   Browse   pick a memory card and a save, Confirm opens the pop-up menu
-    //   Menu     Copy / Cancel
+    //   Menu     Copy / Delete / Cancel
     //   Pick     choose an empty Slot 1-3 on any card for the copy
-    //   Confirm  "Copy ... to ...?"  Yes / No (No is selected first)
+    //   Confirm  "Copy ... to ...?" or "Delete ...?"  Yes / No (No is selected first)
     //   Message  the result, OK closes it
     //
     // It plugs into the toolkit as an ISubScreen: the Misc menu calls Enter once, then Tick every frame until Tick
@@ -45,6 +45,8 @@ namespace DQ8MRSaveManager
         private int _srcBank, _srcSlot; // what is being copied (card 1-4, slot 0-2)
         private SaveInfo _srcInfo;
         private int _dstBank, _dstSlot;
+        private bool _deleting; // which question the Confirm pop-up is asking
+        private const int Deletable = 4; // Slots 1-3 and the quick save; the autosave has a companion file (slot 5)
 
         public void Enter()
         {
@@ -155,10 +157,12 @@ namespace DQ8MRSaveManager
             _srcSlot = _cursor;
             _srcInfo = info;
             bool canCopy = _cursor < Copyable && info.Readable;
+            bool canDelete = _cursor < Deletable;
             string text = Describe(info, _srcBank, _srcSlot);
-            if (_cursor >= Copyable) text += "\nQuick saves and autosaves can't be copied yet.";
+            if (_cursor == Deletable) text += "\nThe autosave can't be copied or deleted yet.";
+            else if (_cursor >= Copyable) text += "\nQuick saves can't be copied yet.";
             else if (!info.Readable) text += "\nThis save can't be read, so it can't be copied.";
-            OpenPopup(Mode.Menu, text, new[] { "Copy", "Cancel" }, new[] { canCopy, true }, canCopy ? 0 : 1);
+            OpenPopup(Mode.Menu, text, new[] { "Copy", "Delete", "Cancel" }, new[] { canCopy, canDelete, true }, canCopy ? 0 : canDelete ? 1 : 2);
             return true;
         }
 
@@ -184,6 +188,7 @@ namespace DQ8MRSaveManager
 
             _dstBank = _bank + 1;
             _dstSlot = _cursor;
+            _deleting = false;
             MelonLogger.Msg("save manager: copy target card " + _dstBank + " " + SaveFolder.SlotName(_dstSlot));
             OpenPopup(Mode.Confirm,
                 "Copy " + _srcInfo.Hero + " Lv " + _srcInfo.Level + " (Memory Card " + _srcBank + ", " + SaveFolder.SlotName(_srcSlot) + ")\nto Memory Card " + _dstBank + ", " + SaveFolder.SlotName(_dstSlot) + "?",
@@ -224,7 +229,30 @@ namespace DQ8MRSaveManager
                     _cursor = FirstTarget();
                     return;
                 }
+                if (chosen && item == "Delete")
+                {
+                    _deleting = true;
+                    MelonLogger.Msg("save manager: delete card " + _srcBank + " " + SaveFolder.SlotName(_srcSlot) + "?");
+                    string who = _srcInfo.Readable ? _srcInfo.Hero + " Lv " + _srcInfo.Level + " " : "";
+                    OpenPopup(Mode.Confirm,
+                        "Delete " + who + "(Memory Card " + _srcBank + ", " + SaveFolder.SlotName(_srcSlot) + ")?\nIt is moved to the SaveManagerBackups folder, so it can be restored.",
+                        new[] { "Yes, delete", "No" }, new[] { true, true }, 1);
+                    return;
+                }
                 _mode = Mode.Browse;
+                return;
+            }
+            if (was == Mode.Confirm && _deleting)
+            {
+                if (!chosen || item != "Yes, delete")
+                {
+                    MelonLogger.Msg("save manager: delete not confirmed");
+                    _mode = Mode.Browse;
+                    return;
+                }
+                string problem = FileOps.Delete(_srcBank, _srcSlot);
+                StartReading();
+                ShowMessage(problem ?? "Deleted. A backup is in the SaveManagerBackups folder.");
                 return;
             }
             if (was == Mode.Confirm)
@@ -357,8 +385,8 @@ namespace DQ8MRSaveManager
         // A dialog in the middle of the screen with big, easy-to-read choices.
         private void DrawPopup(object skin)
         {
-            int lines = _popText_.Split('\n').Length;
-            float textH = 34f * lines + 16f;
+            // Measure the wrapped text so long messages never run into the buttons.
+            float textH = _popText.CalcHeight(new GUIContent(_popText_), PopW - 60f) + 16f;
             float h = 40f + textH + _popItems.Length * PopItemStep + 16f;
             float x = (1280f - PopW) / 2f;
             float y = (720f - h) / 2f;

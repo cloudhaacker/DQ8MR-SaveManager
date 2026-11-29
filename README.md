@@ -2,7 +2,7 @@
 
 A [MelonLoader](https://github.com/LavaGang/MelonLoader) mod for **Dragon Quest VIII: Masterpiece Reborn** that adds save management **inside the game's own menus**: delete, copy and move saves between slots and memory cards, so it feels like part of the game rather than an outside tool.
 
-> **Status: early development.** Version 0.3.0 can copy a save into an empty slot on any memory card from the in-game Misc menu. It never overwrites anything.
+> **Status: early development.** Version 0.4.0 can copy a save into an empty slot on any memory card and delete saves, from the in-game Misc menu. It never overwrites anything, and deleted saves are moved to a backup folder rather than erased.
 
 ## Who made this
 
@@ -12,7 +12,7 @@ John ([cloudhaacker](https://github.com/cloudhaacker)) has the ideas, does the d
 
 **First:**
 - Copy a save to another slot or memory card (0.3.0: into empty slots)
-- Delete a save, with a "Are you sure?" prompt
+- Delete a save, with an "Are you sure?" prompt (0.4.0: moved to a backup folder, restorable)
 - Move a save to another slot or memory card
 
 **Later:**
@@ -34,6 +34,7 @@ John ([cloudhaacker](https://github.com/cloudhaacker)) has the ideas, does the d
 | 0.1.0 | Read-only: logs the save folder and every slot (file, size, date, hero, level, play time, place) when the title Load screen opens | Tested on Windows 11 (2026-11-28): works |
 | 0.2.0 | "Save manager" row in the Misc menu opens a view-only screen of every memory card's saves | Tested on the AYN Thor (Wine 11, with DualScreenBridge running) 2026-11-29: works |
 | 0.3.0 | Pop-up menu; copy Slot 1–3 saves into empty Slots 1–3 on any card, verified byte for byte | Tested on Windows 11 2026-11-29: copied save loads and plays |
+| 0.4.0 | Delete: moves the save into `SaveManagerBackups`, with a note on how to restore it | Built, waiting for test |
 
 See [CHANGELOG.md](CHANGELOG.md) for details and [HANDOFF.md](HANDOFF.md) for the full project state.
 
@@ -43,6 +44,10 @@ See [CHANGELOG.md](CHANGELOG.md) for details and [HANDOFF.md](HANDOFF.md) for th
 2. Copy `DQ8MRSaveManager-verX.Y.Z.dll` into the game's `Mods` folder. Remove any older version of this mod first.
 3. In game, open the menu, go to **Misc**, and pick **Save manager**.
 4. Look in `MelonLoader/Latest.log` for lines starting with `[DQ8MR_Save_Manager]`.
+
+## Restoring a deleted save
+
+Deleted saves are never erased. They are moved into the `SaveManagerBackups` folder inside the game's save folder (on Windows `%USERPROFILE%\AppData\LocalLow\Square Enix\DQ8MR`), one folder per delete, named by date and time. Each one has a `where-these-came-from.txt` listing the original path. To restore a save, close the game and move the file back to that path.
 
 ## How it works
 

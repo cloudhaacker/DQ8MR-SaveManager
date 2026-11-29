@@ -2,6 +2,14 @@
 
 John has the ideas, designs and tests; Claude writes the code.
 
+## 0.4.0 (2026-11-29) — Delete
+
+- The pop-up menu now offers Copy, Delete and Cancel.
+- Delete asks "Delete … ?" with No selected first, then moves the save (and its party file, if any) into `SaveManagerBackups/<date-time>/card<N>/` in the save folder. Nothing is erased.
+- Each backup folder has a `where-these-came-from.txt` saying where every file came from and how to put it back.
+- Slots 1–3 and the quick save can be deleted. The autosave can't yet, because of its hidden companion file (slot 5).
+- Pop-ups now size themselves to their text, so long messages never run into the buttons.
+
 ## 0.3.0 (2026-11-29) — Copy
 
 - Picking a save now opens a pop-up menu with big options: Copy and Cancel.
