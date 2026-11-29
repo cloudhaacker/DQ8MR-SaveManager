@@ -2,6 +2,14 @@
 
 John has the ideas, designs and tests; Claude writes the code.
 
+## 0.7.0 (2026-11-29) — Manage saves from the game's Save screen
+
+- The pause menu's Save screen gets a **Manage saves** button under its slots, in the same place and style as the Save Manager's Recently deleted button.
+- Reach it with down past the quick save, up from Slot 1, or a tap. Left/right on it still changes card.
+- It opens the Save Manager on the card you were looking at. Back returns to the Save screen, which re-reads its slots so changes show at once.
+- The Save screen's own saving and "Overwrite?" questions are untouched; the button can't be chosen while they're showing.
+- If the hook ever fails, it switches itself off and logs why; the Save screen keeps working as normal, and the Misc menu row still works.
+
 ## 0.6.3 (2026-11-29) — Buttons you can reach with a controller
 
 - On a memory card page, going down past the Autosave selects the **Recently deleted** button. Left/right still changes card and keeps the cursor on the button.

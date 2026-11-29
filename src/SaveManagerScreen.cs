@@ -73,13 +73,20 @@ namespace DQ8MRSaveManager
 
         public void Enter()
         {
+            EnterOn(0);
+        }
+
+        // Opens on memory card bank (storage bank 1-4), or on the active card when bank is 0. Used by the Save screen's
+        // Manage saves button so the Save Manager opens on the card the player was looking at.
+        public void EnterOn(int bank)
+        {
             try
             {
                 if (_nav == null) _nav = ToolkitUi.NewNav();
                 if (_clicks == null) _clicks = ToolkitUi.NewClicks();
                 ToolkitUi.ResetNav(_nav);
                 ToolkitUi.TakeClick(_clicks);
-                _page = Mathf.Clamp(ToolkitUi.CurrentBank(), 1, SaveFolder.Banks) - 1;
+                _page = Mathf.Clamp(bank > 0 ? bank : ToolkitUi.CurrentBank(), 1, SaveFolder.Banks) - 1;
                 _cursor = 0;
                 _failed = false;
                 _mode = Mode.Browse;

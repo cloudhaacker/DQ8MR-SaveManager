@@ -40,6 +40,7 @@ John ([cloudhaacker](https://github.com/cloudhaacker)) has the ideas, does the d
 | 0.6.1 | Matches the game's own screens: Memory Card 0–3, the game's tabs and row wording, Recently deleted as a button | Works on Windows and the Thor |
 | 0.6.2 | Originals of moves kept separately (`SaveManagerBackups/moved`); Delete forever on one kept save; Empty recently deleted. Erasing always asks twice | Works on Windows and the Thor (2026-11-29) |
 | 0.6.3 | Controller-friendly buttons: down past the rows reaches Recently deleted, Back and Empty; left/right moves between them and on to the next page | Works on the Thor (2026-11-29) |
+| 0.7.0 | **Manage saves** button on the game's own Save screen (down past the quick save), opening the Save Manager on that card | Built, waiting for test |
 
 See [CHANGELOG.md](CHANGELOG.md) for details and [HANDOFF.md](HANDOFF.md) for the full project state.
 

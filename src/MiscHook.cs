@@ -27,6 +27,14 @@ namespace DQ8MRSaveManager
             MethodInfo build = misc.GetMethod("BuildOptions", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
             harmony.Patch(build, null, new HarmonyMethod(typeof(MiscHook).GetMethod("AfterBuildOptions", BindingFlags.Static | BindingFlags.NonPublic)));
             MelonLogger.Msg("hooked MiscScreen.BuildOptions (Save manager row in the Misc menu)");
+            try
+            {
+                SaveScreenHook.Install(harmony, new SaveManagerScreen());
+            }
+            catch (Exception e)
+            {
+                MelonLogger.Warning("Manage saves button unavailable on the Save screen (" + e.Message + "); the Misc menu row still works");
+            }
         }
 
         private static void AfterBuildOptions(object __instance)
