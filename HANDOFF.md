@@ -67,5 +67,13 @@ Read this first when picking the project up in a new session.
 - Cleared games: show a badge when `FileAttr == 1` (set by the game when flag 601 is on). Needs confirming with a cleared save.
 - Copy, move and delete must also handle the toolkit's `savedata<N>.bin.ds3party` side file.
 
+## Findings for 0.7.0 (Manage saves from the Save screen), 2026-11-29
+- The pause menu's Save view is the toolkit's `SaveScreen`, run by `MenuOverlay` (view 3): `Enter()`, `int Tick()` (< 0 closes it), `Draw(OverlaySkin)`. Other save screens exist and could get the same door later: `ChurchScreen`, `EndingSaveScreen`, `TitleLoadScreen`.
+- Same panel as ours (260, 83, 760x554), 5 rows from y+106 step 80, so the strip at y+504 is free. Its pop-ups (`DrawConfirm` 560x190, `DrawMessage` 520x110) are centred in the panel, with no full-screen dim, and don't reach y+504.
+- `SaveScreen.Tick`: when `_saveBank`, `_message` or `_confirming` is set, it handles those first. Otherwise: cancel returns -1; clicks 20-23 change `_bank` (then `Refresh()`); clicks 0-3 pick a row; up/down move `_cursor` over 0-3 (mod 4); confirm on an empty row saves, on a used one asks to overwrite.
+- `NavInput` keeps repeat state per instance (`_lastX/_lastY/_repeatAt`); confirm and cancel are per frame. So a second NavInput of our own, read every frame, sees the same moves; when we skip the original we must still call its `_input.Read` so it stays in step.
+- `Clicks.Take()` clears `_id`; `_id`/`_frame` can be read by reflection to peek at a click without taking it.
+- Plan: a Harmony prefix on `SaveScreen.Tick` and a postfix on `Draw`. A "Manage saves" button sits at y+504, reached with down from the quick save or up from Slot 1, or by tapping it. It opens SaveManagerScreen on the Save screen's `_bank`; while that's open, the prefix runs it and the Draw prefix draws it instead. On close, `Refresh()` the Save screen.
+
 ## Open questions
 - Title-screen door (TitleMenu has 4 fixed items) comes in a later release.
