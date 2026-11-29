@@ -6,7 +6,8 @@ Read this first when picking the project up in a new session.
 - Latest DLL: **0.1.0** (read-only save report). Tested on Windows 11 2026-11-28: works; all 8 saves read with valid checksums, names, levels, times and places. Thor test pending.
 - License: MIT (John's choice, 2026-11-28).
 - Log prefix is `[DQ8MR_Save_Manager]` (MelonLoader turns spaces into underscores).
-- Next: John tests 0.1.0 on the Thor to confirm the Wine save path and the same results.
+- Next: John tests 0.1.0 on the Thor (reinstalling the game there first) to confirm the Wine save path and the same results.
+- Game code: John uploaded a newer Managed folder 2026-11-28 (toolkit build 2026-11-20, 769 types, `Assembly-CSharp.dll` 9.8 MB). Save paths and `TitleLoadScreen.Enter(bool)` unchanged, so 0.1.0 needs no rebuild.
 - After that: choose the hook point together (title Load screen, in-game save screen, or a Mod Options entry) and show John a mock-up before building any screen.
 
 ## Working agreements
@@ -38,8 +39,10 @@ Read this first when picking the project up in a new session.
 - 0.1.0 (2026-11-28): read-only report. Logs the save folder at startup; on `TitleLoadScreen.Enter` (Harmony postfix) waits 2.5 s and logs all 4 cards × 6 slots, one file per frame. Falls back to the `TitleNGUI` scene load if the toolkit hook is missing.
 
 ## Decisions
-- Slot 5 (`ClearDataBackupSlot`): the game itself can't load or save it. Plan: show it in a separate "Extra" row so people can see it and copy it out to a real slot, but never offer it as a copy or move destination.
+- Separate Save Manager screen (not buttons inside Load/Save), so saves can't be deleted by accident while loading or saving (John, 2026-11-28).
+- Slot 5 is the autosave's companion (written/read with the autosave when story flag 711 is set). Not shown as its own row; copy, move and delete carry it with the autosave. Earlier "game never uses it" note was wrong.
+- Cleared games: show a badge when `FileAttr == 1` (set by the game when flag 601 is on). Needs confirming with a cleared save.
 - Copy, move and delete must also handle the toolkit's `savedata<N>.bin.ds3party` side file.
 
 ## Open questions
-- Hook point for the Save Manager screen (title Load screen, in-game save screen, or Mod Options); mock-up first.
+- Doors into the Save Manager screen: proposed in-game Misc menu row (toolkit `MiscScreen.Add`) first, title-screen item second. Awaiting John's OK on the mock-up.
