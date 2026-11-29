@@ -18,7 +18,7 @@ mono "$out/ref/Publicize.exe" "$managed/Assembly-CSharp.dll" "$out/ref/Assembly-
 
 mcs -target:library -nostdlib -noconfig -nowarn:1701,1702 -out:"$out/DQ8MRSaveManager-ver$version.dll" \
   -r:"$managed/mscorlib.dll" -r:"$managed/System.dll" -r:"$managed/System.Core.dll" \
-  -r:"$managed/UnityEngine.dll" -r:"$managed/UnityEngine.CoreModule.dll" -r:"$managed/UnityEngine.IMGUIModule.dll" \
+  -r:"$managed/UnityEngine.dll" -r:"$managed/UnityEngine.CoreModule.dll" -r:"$managed/UnityEngine.IMGUIModule.dll" -r:"$managed/UnityEngine.TextRenderingModule.dll" \
   -r:"$out/ref/Assembly-CSharp.dll" \
   -r:"$melon/MelonLoader.dll" -r:"$melon/0Harmony.dll" \
   "$here"/src/*.cs

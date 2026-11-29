@@ -2,7 +2,7 @@
 
 A [MelonLoader](https://github.com/LavaGang/MelonLoader) mod for **Dragon Quest VIII: Masterpiece Reborn** that adds save management **inside the game's own menus**: delete, copy and move saves between slots and memory cards, so it feels like part of the game rather than an outside tool.
 
-> **Status: early development.** Version 0.2.0 adds a view-only Save Manager screen to the in-game Misc menu. Nothing on disk is changed yet.
+> **Status: early development.** Version 0.3.0 can copy a save into an empty slot on any memory card from the in-game Misc menu. It never overwrites anything.
 
 ## Who made this
 
@@ -11,12 +11,13 @@ John ([cloudhaacker](https://github.com/cloudhaacker)) has the ideas, does the d
 ## Goals
 
 **First:**
+- Copy a save to another slot or memory card (0.3.0: into empty slots)
 - Delete a save, with a "Are you sure?" prompt
-- Copy a save to another slot or memory card
 - Move a save to another slot or memory card
 
 **Later:**
-- More save slots
+- Overwriting a slot on purpose, with an extra acknowledgement and an automatic backup
+- Extra storage slots the game itself doesn't show (a backup card, many slots)
 - Named saves
 - Automatic backups you can restore from
 
@@ -32,6 +33,7 @@ John ([cloudhaacker](https://github.com/cloudhaacker)) has the ideas, does the d
 |---|---|---|
 | 0.1.0 | Read-only: logs the save folder and every slot (file, size, date, hero, level, play time, place) when the title Load screen opens | Tested on Windows 11 (2026-11-28): works |
 | 0.2.0 | "Save manager" row in the Misc menu opens a view-only screen of every memory card's saves | Tested on the AYN Thor (Wine 11, with DualScreenBridge running) 2026-11-29: works |
+| 0.3.0 | Pop-up menu; copy Slot 1–3 saves into empty Slots 1–3 on any card, verified byte for byte | Built, waiting for test |
 
 See [CHANGELOG.md](CHANGELOG.md) for details and [HANDOFF.md](HANDOFF.md) for the full project state.
 

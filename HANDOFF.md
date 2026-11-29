@@ -3,10 +3,11 @@
 Read this first when picking the project up in a new session.
 
 ## Current state (2026-11-28)
-- Latest DLL: **0.2.0** (view-only Save Manager screen in the Misc menu). Tested on the Thor 2026-11-29 (Wine 11, alongside DualScreenBridge 0.7.0): row added, screen opened on the active card (2), cards 1-4 switched, Back closed it, game played normally afterwards (walking, battles, maps); John: everything fits. No warnings, no crashes. Wine save folder: `C:/users/steamuser/AppData/LocalLow/Square Enix/DQ8MR`. 0.1.0 (save report) tested on Windows 11 2026-11-28: works; all 8 saves read with valid checksums, names, levels, times and places.
+- Latest DLL: **0.3.0** (Copy into empty Slots 1-3). Built, untested.
+- 0.2.0 (view-only Save Manager screen in the Misc menu) tested on the Thor 2026-11-29 (Wine 11, alongside DualScreenBridge 0.7.0): row added, screen opened on the active card (2), cards 1-4 switched, Back closed it, game played normally afterwards (walking, battles, maps); John: everything fits. No warnings, no crashes. Wine save folder: `C:/users/steamuser/AppData/LocalLow/Square Enix/DQ8MR`. 0.1.0 (save report) tested on Windows 11 2026-11-28: works; all 8 saves read with valid checksums, names, levels, times and places.
 - License: MIT (John's choice, 2026-11-28).
 - Log prefix is `[DQ8MR_Save_Manager]` (MelonLoader turns spaces into underscores).
-- Next: 0.3.0 = Copy (design questions with John: destinations, overwrite rule). John is asking on Discord for a cleared save to confirm the Cleared badge.
+- Next: John tests 0.3.0. Then Move or Delete (one per release). John is asking on Discord for a cleared save to confirm the Cleared badge.
 - Polish to do later: on the Thor card 1's quick save and slot 5 are both a blank placeholder (hero "Hero" Lv 2, 0:00, map 0 "no.0 NoName", same 2026-10-28 23:30:45 time); the screen shows the raw "no.0 NoName" for it.
 - Game code: John uploaded a newer Managed folder 2026-11-28 (toolkit build 2026-11-20, 769 types, `Assembly-CSharp.dll` 9.8 MB). Save paths and `TitleLoadScreen.Enter(bool)` unchanged, so 0.1.0 needs no rebuild.
 - After that: choose the hook point together (title Load screen, in-game save screen, or a Mod Options entry) and show John a mock-up before building any screen.
@@ -37,10 +38,14 @@ Read this first when picking the project up in a new session.
 - Toolkit screens draw with Unity IMGUI via `OverlaySkin`, not NGUI.
 
 ## Release history
+- 0.3.0 (2026-11-29): `FileOps.Copy`: refuses unless destination absent (checked twice); reads source, checks it with the game's `CheckFile`, writes `<dst>.smtmp` (CreateNew), reads back and compares bytes, renames to dst, keeps the source's write time, re-checks; carries `.ds3party`, moves a stale destination `.ds3party` to `SaveManagerBackups/<time>/cardN/`. Screen modes Browse/Menu/Pick/Confirm/Message; Confirm defaults to No. Build now also references UnityEngine.TextRenderingModule; the game's mscorlib has no `Flush(bool)`.
 - 0.2.0 (2026-11-28): Harmony postfix on `MiscScreen.BuildOptions` inserts a `MiscScreen.Option("Save manager", null, screen)` before "Quit to Title". `SaveManagerScreen` (ISubScreen) mirrors the toolkit Save screen layout (panel 760x554 at 260,83; `SaveScreen.DrawBankSelector`; 5 rows of 70 every 80), reads one slot per frame, logs open/close/card/pick. Tick returns false on Back. Any exception closes the screen and logs once.
 - 0.1.0 (2026-11-28): read-only report. Logs the save folder at startup; on `TitleLoadScreen.Enter` (Harmony postfix) waits 2.5 s and logs all 4 cards × 6 slots, one file per frame. Falls back to the `TitleNGUI` scene load if the toolkit hook is missing.
 
 ## Decisions
+- 2026-11-29 (John): pick card then slot; overwriting waits until later and will need an extra acknowledgement; actions open from a pop-up menu with big options, not a button row.
+- Idea for later (John): extra slots/cards the game can't see (a backup card, up to ~99 slots) for storage; copy back to a real slot to play.
+- 0.3.0 copies only Slot 1-3 to Slot 1-3. Quick save and autosave hold resume data (`SaveCommonProcess.SetSuspendData`; normal saves call `CSuspendData.InitResumeData`), and the autosave can have the slot 5 companion; check how a normal slot loads such a file before allowing them as sources.
 - Mock-up approved 2026-11-28: Misc menu row first, title screen later; Delete prompt defaults to No and keeps a backup.
 - Separate Save Manager screen (not buttons inside Load/Save), so saves can't be deleted by accident while loading or saving (John, 2026-11-28).
 - Slot 5 is the autosave's companion (written/read with the autosave when story flag 711 is set). Not shown as its own row; copy, move and delete carry it with the autosave. Earlier "game never uses it" note was wrong.

@@ -2,6 +2,15 @@
 
 John has the ideas, designs and tests; Claude writes the code.
 
+## 0.3.0 (2026-11-29) — Copy
+
+- Picking a save now opens a pop-up menu with big options: Copy and Cancel.
+- Copy lets you choose an empty Slot 1–3 on any memory card, then asks "Copy … to …?" with No selected first.
+- Never overwrites: only empty slots can receive a copy, checked again right before writing.
+- The copy is written to a temporary file, read back and compared byte for byte with the original, and only then put in the slot. The copy keeps the original's save date.
+- The toolkit's party file (`savedataN.bin.ds3party`) is copied along with its save. A leftover one at the destination is moved to `SaveManagerBackups/` in the save folder, never deleted.
+- Quick saves and autosaves can't be copied yet: they carry extra "resume here" data that needs checking first.
+
 ## 0.2.0 (2026-11-28) — Save Manager screen (view only)
 
 - New "Save manager" row in the in-game Misc menu, just above Quit to Title.
