@@ -12,6 +12,7 @@ namespace DQ8MRSaveManager
     {
         private static SaveManagerScreen screen;
         private static bool loggedAdd;
+        private static bool onModsScreen; // registered with Mod Haacks, so no Misc row of our own
 
         // Kept apart from the main mod class: if a toolkit update ever breaks the screen type, only this fails.
         public static void Install(HarmonyLib.Harmony harmony)
@@ -23,6 +24,15 @@ namespace DQ8MRSaveManager
                 return;
             }
             screen = new SaveManagerScreen();
+            if (ModHaacksLink.Register("DQ8MR Save Manager", "Save manager", screen))
+            {
+                onModsScreen = true;
+                MelonLogger.Msg("Mod Haacks found: Save manager is on its Mods screen instead of the Misc menu");
+            }
+            else if (ModHaacksLink.Api() != null)
+            {
+                MelonLogger.Warning("Mod Haacks found but it did not take the Save manager page; keeping the Misc menu row");
+            }
             Type misc = GameApi.Find("DQ8MR.Mods.Toolkit.MiscScreen");
             MethodInfo build = misc.GetMethod("BuildOptions", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
             harmony.Patch(build, null, new HarmonyMethod(typeof(MiscHook).GetMethod("AfterBuildOptions", BindingFlags.Static | BindingFlags.NonPublic)));
@@ -39,6 +49,7 @@ namespace DQ8MRSaveManager
 
         private static void AfterBuildOptions(object __instance)
         {
+            if (onModsScreen) return; // the page lives on the Mods screen instead
             try
             {
                 ToolkitUi.AddMiscRow(__instance, "Save manager", screen);

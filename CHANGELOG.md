@@ -2,6 +2,13 @@
 
 John has the ideas, designs and tests; Claude writes the code.
 
+## 0.7.1 (2026-11-30) — Joins the Mods screen
+
+- If [Mod Haacks](https://github.com/cloudhaacker/DQ8MR-Mod-Haacks-Menu) (0.3.0 or later) is installed, the Save Manager puts its page on the Mods screen as **Save manager**, and the Misc menu no longer gets its own Save manager row.
+- Without Mod Haacks, nothing changes: the Misc row stays.
+- Mod Haacks is found by name (its `ModsMenu.Register`, API version 1), so neither mod needs the other. If Mod Haacks is there but doesn't take the page, the Misc row stays and the log says so.
+- Includes 0.7.0 (Manage saves on the Save screen), which hadn't been tested yet; one DLL covers both.
+
 ## 0.7.0 (2026-11-29) — Manage saves from the game's Save screen
 
 - The pause menu's Save screen gets a **Manage saves** button under its slots, in the same place and style as the Save Manager's Recently deleted button.
