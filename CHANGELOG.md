@@ -2,6 +2,16 @@
 
 John has the ideas, designs and tests; Claude writes the code.
 
+## 0.8.0 (2026-12-01) — Load from inside the game
+
+- A save's menu now starts with **Load**, available for any save that reads correctly. Copy is still the option selected first.
+- Load asks first (No is selected): anything not saved will be lost. Then the game asks its own "Return to title?" question.
+  - **No:** nothing happens and the load is forgotten.
+  - **Yes:** the game goes to the title, skips the logo movie, presses Start, and loads the chosen save straight away.
+- How it works: the Save Manager uses the toolkit's own steps — Misc's Return to title, and the title Load screen's `Load` — and walks the title screen the way the toolkit's own self-test does. The game is never swapped to another save while it's running.
+- Safety: a pending load only lives while the "Return to title?" question is up or the game is on its way to the title, so it can't fire later by surprise. If anything doesn't happen in time or the game refuses the save, the load is dropped and the title screen is left for you to use by hand. Every step is logged as `load:`.
+- Includes 0.7.0 and 0.7.1, which hadn't been fully tested yet.
+
 ## 0.7.1 (2026-11-30) — Joins the Mods screen
 
 - If [Mod Haacks](https://github.com/cloudhaacker/DQ8MR-Mod-Haacks-Menu) (0.3.0 or later) is installed, the Save Manager puts its page on the Mods screen as **Save manager**, and the Misc menu no longer gets its own Save manager row.

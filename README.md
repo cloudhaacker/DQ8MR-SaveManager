@@ -41,7 +41,8 @@ John ([cloudhaacker](https://github.com/cloudhaacker)) has the ideas, does the d
 | 0.6.2 | Originals of moves kept separately (`SaveManagerBackups/moved`); Delete forever on one kept save; Empty recently deleted. Erasing always asks twice | Works on Windows and the Thor (2026-11-29) |
 | 0.6.3 | Controller-friendly buttons: down past the rows reaches Recently deleted, Back and Empty; left/right moves between them and on to the next page | Works on the Thor (2026-11-29) |
 | 0.7.0 | **Manage saves** button on the game's own Save screen (down past the quick save), opening the Save Manager on that card | Built, waiting for test (in 0.7.1) |
-| 0.7.1 | Joins the [Mod Haacks](https://github.com/cloudhaacker/DQ8MR-Mod-Haacks-Menu) Mods screen when it's installed (the Misc row moves there); without it, nothing changes | Built, waiting for test |
+| 0.7.1 | Joins the [Mod Haacks](https://github.com/cloudhaacker/DQ8MR-Mod-Haacks-Menu) Mods screen when it's installed (the Misc row moves there); without it, nothing changes | Built, waiting for test (in 0.8.0) |
+| 0.8.0 | **Load** a save from inside the game: the game asks "Return to title?", and on Yes the chosen save loads straight from the title | Built, waiting for test |
 
 See [CHANGELOG.md](CHANGELOG.md) for details and [HANDOFF.md](HANDOFF.md) for the full project state.
 

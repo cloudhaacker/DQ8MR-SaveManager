@@ -15,7 +15,7 @@ namespace DQ8MRSaveManager
     // Deleted page. Nothing is ever overwritten or erased.
     public class SaveManagerMod : MelonMod
     {
-        public const string Version = "0.7.1";
+        public const string Version = "0.8.0";
         private const BindingFlags Statics = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
         // Same settle time DualScreenBridge uses around save loads; reading files is harmless, but there is no hurry.
         private const float SettleSeconds = 2.5f;
@@ -79,6 +79,11 @@ namespace DQ8MRSaveManager
         }
 
         // Without the toolkit hook, list the saves once, a moment after the title scene appears.
+        public override void OnUpdate()
+        {
+            LoadDriver.Update();
+        }
+
         public override void OnSceneWasLoaded(int buildIndex, string sceneName)
         {
             if (titleHooked || fallbackDone || sceneName != "TitleNGUI") return;

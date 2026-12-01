@@ -25,7 +25,7 @@ namespace DQ8MRSaveManager
     internal class SaveManagerScreen : DQ8MR.Mods.Toolkit.ISubScreen
     {
         private enum Mode { Browse, Menu, Pick, Confirm, Message }
-        private enum Action { None, Copy, Move, Delete, Restore, Erase, EraseAll }
+        private enum Action { None, Copy, Move, Delete, Restore, Erase, EraseAll, Load }
 
         private const int Rows = 5;          // Slot 1-3, quick save, autosave. Slot 5 rides along with the autosave.
         private const int Copyable = 3;      // Slots 1-3 can be copied and moved
@@ -55,6 +55,7 @@ namespace DQ8MRSaveManager
         private int _keptCount;  // deleted saves kept in SaveManagerBackups, shown on the Recently deleted button
         private int _movedCount; // originals of moves kept in SaveManagerBackups/moved (not listed, cleared by Empty)
         private int _eraseStep;  // 1 = first "are you sure", 2 = second
+        private bool _closeNow;  // close at the end of this Tick (after starting a load)
         private int _bottomCol;  // Deleted page bottom row: 0 = Back to memory cards, 1 = Empty recently deleted
         private readonly string[][] _text = new string[Rows][]; // the game's own row text per card row: line1, line2, place
         private GUIStyle _left, _right, _leftDark, _rightDark, _leftOff, _rightOff, _popText, _popItem, _popItemDark, _popItemOff, _tab, _tabDark, _tabOff;
@@ -105,7 +106,9 @@ namespace DQ8MRSaveManager
             if (_failed) return false;
             try
             {
-                return TickInner();
+                bool keep = TickInner();
+                if (_closeNow) { _closeNow = false; return false; } // a load has started: get out of the game's way
+                return keep;
             }
             catch (Exception e)
             {
@@ -290,11 +293,12 @@ namespace DQ8MRSaveManager
             _srcBackup = null;
             bool canCopy = _cursor < Copyable && info.Readable;
             bool canDelete = _cursor < Deletable;
+            bool canLoad = info.Readable && info.Check == "ok" && !LoadDriver.Pending;
             string text = Describe(info, ToolkitUi.SlotTitle(_srcBank - 1, _srcSlot));
             if (_cursor == Deletable) text += "\nThe autosave can't be copied, moved or deleted yet.";
             else if (_cursor >= Copyable) text += "\nQuick saves can't be copied or moved yet.";
             else if (!info.Readable) text += "\nThis save can't be read, so it can't be copied or moved.";
-            OpenPopup(Mode.Menu, text, new[] { "Copy", "Move", "Delete", "Cancel" }, new[] { canCopy, canCopy, canDelete, true }, canCopy ? 0 : 3);
+            OpenPopup(Mode.Menu, text, new[] { "Load", "Copy", "Move", "Delete", "Cancel" }, new[] { canLoad, canCopy, canCopy, canDelete, true }, canCopy ? 1 : 4);
             return true;
         }
 
@@ -434,6 +438,17 @@ namespace DQ8MRSaveManager
                         new[] { "Yes, delete forever", "No" }, new[] { true, true }, 1);
                     return;
                 }
+                if (item == "Load")
+                {
+                    _action = Action.Load;
+                    _confirmFromPick = false;
+                    MelonLogger.Msg("save manager: load " + SaveFolder.CardLabel(_srcBank) + " " + SaveFolder.SlotName(_srcSlot) + "?");
+                    OpenPopup(Mode.Confirm,
+                        "Load " + _srcInfo.Hero + " Lv " + _srcInfo.Level + " (" + SaveFolder.CardLabel(_srcBank) + ", " + SaveFolder.SlotName(_srcSlot) + ")?\n"
+                        + "Anything you haven't saved will be lost. The game asks to return to the title next: choose Yes, and this save loads.",
+                        new[] { "Yes, load it", "No" }, new[] { true, true }, 1);
+                    return;
+                }
                 if (item == "Delete")
                 {
                     _action = Action.Delete;
@@ -498,6 +513,12 @@ namespace DQ8MRSaveManager
             string where = SaveFolder.CardLabel(_dstBank) + ", " + SaveFolder.SlotName(_dstSlot);
             switch (_action)
             {
+                case Action.Load:
+                    problem = LoadDriver.Begin(_srcBank, _srcSlot);
+                    if (problem != null) { ShowMessage(problem); return; }
+                    _mode = Mode.Browse;
+                    _closeNow = true;
+                    return;
                 case Action.Erase:
                     MelonLogger.Msg("save manager: erase confirmed twice");
                     problem = FileOps.Erase(_srcBackup.Path);
@@ -581,7 +602,7 @@ namespace DQ8MRSaveManager
 
         private string Verb(bool capital)
         {
-            string v = _action == Action.Move ? "move" : _action == Action.Restore ? "restore" : _action == Action.Delete ? "delete"
+            string v = _action == Action.Load ? "load" : _action == Action.Move ? "move" : _action == Action.Restore ? "restore" : _action == Action.Delete ? "delete"
                 : _action == Action.Erase ? "delete forever" : _action == Action.EraseAll ? "empty recently deleted" : "copy";
             return capital ? char.ToUpper(v[0]) + v.Substring(1) : v;
         }
