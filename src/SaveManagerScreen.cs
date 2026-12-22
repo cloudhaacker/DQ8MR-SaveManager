@@ -182,6 +182,13 @@ namespace DQ8MRSaveManager
             }
         }
 
+        // Blank placeholder saves (map 0) come back with the game's internal name "no.0 NoName"; show something readable.
+        private static string CleanPlace(string place)
+        {
+            if (string.IsNullOrEmpty(place)) return place;
+            return place.IndexOf("NoName", StringComparison.OrdinalIgnoreCase) >= 0 || place.StartsWith("no.0") ? "No location" : place;
+        }
+
         // The game's own preview text for a file (the same lines its Save screen shows), or ours if that fails.
         private static string[] GameText(string path, SaveInfo info)
         {
@@ -189,7 +196,7 @@ namespace DQ8MRSaveManager
             {
                 string l1, l2, place;
                 ToolkitUi.Describe(path, out l1, out l2, out place);
-                return new[] { l1, l2, place };
+                return new[] { l1, l2, CleanPlace(place) };
             }
             catch (Exception)
             {

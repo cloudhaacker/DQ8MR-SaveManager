@@ -1,6 +1,15 @@
 # Changelog
 
-John has the ideas, designs and tests; Claude writes the code.
+cloudhaacker has the ideas, designs and tests; Claude writes the code.
+
+## 1.0.0 (2026-12-22) — First public release
+
+Everything from 0.1.0 to 0.8.0, ready to share:
+
+- The DLL is now simply **DQ8MRSaveManager.dll**, so updates just replace it. The version is inside the DLL and in the zip's name. If you used 0.8.0 or older, delete the old `DQ8MRSaveManager-verX.Y.Z.dll`.
+- Release zip with a short install note (`README.txt`).
+- Blank placeholder saves show "No location" instead of the game's internal "no.0 NoName".
+- README rewritten for players; Nexus page text added (`docs/nexus-page.bbcode.txt`).
 
 ## 0.8.0 (2026-12-01) — Load from inside the game
 
@@ -36,7 +45,7 @@ John has the ideas, designs and tests; Claude writes the code.
 
 ## 0.6.2 (2026-11-29) — Erasing kept saves, and moves kept apart
 
-Three small changes in one release (John's call, since each is easy to test on its own).
+Three small changes in one release (cloudhaacker's call, since each is easy to test on its own).
 
 - Moving a save still keeps the original, but now in `SaveManagerBackups/moved` instead of next to deleted saves. Recently deleted lists only saves you deleted. Originals kept by 0.5.0–0.6.1 stay where they are, just no longer listed.
 - New **Delete forever** in a kept save's menu on Recently deleted: erases that one save (and its party file) for good.

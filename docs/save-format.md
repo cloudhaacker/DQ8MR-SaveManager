@@ -33,7 +33,7 @@ Slot 5 is written and read **together with the autosave**, never on its own (`Sa
 - When the game loads the autosave and flag 711 is set, it loads slot 5 too and keeps it as the "backup" alongside.
 - `SaveCommonProcess.StartSave` asserts it is never asked to save slot 5 directly, and no menu lists it.
 
-So slot 5 is not a separate save the player made, and not where a finished game lives. Copy, move and delete must treat it as part of the autosave (bring it along when the autosave has flag 711), and the Save Manager should not show it as its own row. On John's Windows machine it holds a level 2 "Hero" with 0:00 play time from 2026-08-21, an old leftover the current autosave does not use.
+So slot 5 is not a separate save the player made, and not where a finished game lives. Copy, move and delete must treat it as part of the autosave (bring it along when the autosave has flag 711), and the Save Manager should not show it as its own row. On cloudhaacker's Windows machine it holds a level 2 "Hero" with 0:00 play time from 2026-08-21, an old leftover the current autosave does not use.
 
 (Correction: an earlier version of these notes said the game never touches slot 5. That missed the lower-level autosave code above.)
 

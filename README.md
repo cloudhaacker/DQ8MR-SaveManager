@@ -1,25 +1,34 @@
 # DQ8MR Save Manager
 
-A [MelonLoader](https://github.com/LavaGang/MelonLoader) mod for **Dragon Quest VIII: Masterpiece Reborn** that adds save management **inside the game's own menus**: delete, copy and move saves between slots and memory cards, so it feels like part of the game rather than an outside tool.
+A [MelonLoader](https://github.com/LavaGang/MelonLoader) mod for **Dragon Quest VIII: Masterpiece Reborn** that adds save management **inside the game's own menus**, so it feels like part of the game rather than an outside tool.
 
-> **Status: early development.** Version 0.6.0 can copy, move, delete and restore saves from the in-game Misc menu. It never overwrites anything, and deleted saves are kept in a backup folder you can restore from in game.
+> **Version 1.0.0.** Copy, move, delete, restore and load saves across all four memory cards. It never overwrites a save, and every deleted save is kept so you can restore it in game. More features are planned (see Goals).
+
+## Features
+
+- **Copy** and **move** saves into empty slots on any memory card, checked byte for byte.
+- **Delete** saves safely: they go to **Recently deleted**, where you can **restore** them.
+- **Delete forever** or **Empty recently deleted** when you want the space back (both ask twice).
+- **Load** any save from inside the game: the game returns to the title and loads it for you.
+- Reach it from the game's own **Save** screen (the **Manage saves** button), from **Misc > Save manager**, or from the **Mods** screen when [Mod Haacks](https://github.com/cloudhaacker/DQ8MR-Mod-Haacks-Menu) is installed.
+- Looks and works like the game's own menus, with controller, keyboard and mouse.
+- Works on Windows, and on Linux or Android through Wine/Proton (tested on an AYN Thor with DroidDeck).
 
 ## Who made this
 
-John ([cloudhaacker](https://github.com/cloudhaacker)) has the ideas, does the design and tests every release on real hardware. The code is written by Claude, Anthropic's AI assistant. We say this plainly in every README, release note and post.
+[cloudhaacker](https://github.com/cloudhaacker) has the ideas, does the design and tests every release on real hardware. The code is written by Claude, Anthropic's AI assistant. We say this plainly in every README, release note and post.
 
 ## Goals
 
-**First:**
-- Copy a save to another slot or memory card (0.3.0: into empty slots)
-- Delete a save, with an "Are you sure?" prompt (0.4.0: moved to a backup folder, restorable)
-- Move a save to another slot or memory card (0.5.0: into empty slots; the original is kept as a backup)
+**Done (1.0.0):** copy, move, delete, restore, erase backups, load from in game, a way in from the game's Save screen.
 
-**Later:**
+**Planned:**
+- A save details view: party, portraits, HP/MP, equipment, spoiler-safe story progress
+- The Manage saves button on the game's other save screens (church, after the ending, title Load/New Game)
+- A "Cleared" badge for finished-game saves
 - Overwriting a slot on purpose, with an extra acknowledgement and an automatic backup
 - Extra storage slots the game itself doesn't show (a backup card, many slots)
 - Named saves
-- Automatic backups you can restore from
 
 **Always:**
 - Inside the game's own menus, built on the Masterpiece Reborn toolkit's menu framework
@@ -40,18 +49,25 @@ John ([cloudhaacker](https://github.com/cloudhaacker)) has the ideas, does the d
 | 0.6.1 | Matches the game's own screens: Memory Card 0–3, the game's tabs and row wording, Recently deleted as a button | Works on Windows and the Thor |
 | 0.6.2 | Originals of moves kept separately (`SaveManagerBackups/moved`); Delete forever on one kept save; Empty recently deleted. Erasing always asks twice | Works on Windows and the Thor (2026-11-29) |
 | 0.6.3 | Controller-friendly buttons: down past the rows reaches Recently deleted, Back and Empty; left/right moves between them and on to the next page | Works on the Thor (2026-11-29) |
-| 0.7.0 | **Manage saves** button on the game's own Save screen (down past the quick save), opening the Save Manager on that card | Built, waiting for test (in 0.7.1) |
-| 0.7.1 | Joins the [Mod Haacks](https://github.com/cloudhaacker/DQ8MR-Mod-Haacks-Menu) Mods screen when it's installed (the Misc row moves there); without it, nothing changes | Built, waiting for test (in 0.8.0) |
-| 0.8.0 | **Load** a save from inside the game: the game asks "Return to title?", and on Yes the chosen save loads straight from the title | Built, waiting for test |
+| 0.7.0 | **Manage saves** button on the game's own Save screen (down past the quick save), opening the Save Manager on that card | In 1.0.0 |
+| 0.7.1 | Joins the [Mod Haacks](https://github.com/cloudhaacker/DQ8MR-Mod-Haacks-Menu) Mods screen when it's installed (the Misc row moves there); without it, nothing changes | In 1.0.0 |
+| 0.8.0 | **Load** a save from inside the game: the game asks "Return to title?", and on Yes the chosen save loads straight from the title | In 1.0.0 |
+| 1.0.0 | First public release: DLL renamed to `DQ8MRSaveManager.dll`, release zip with install notes, blank placeholder saves show "No location" | Built, full test on Windows and the Thor before posting |
 
 See [CHANGELOG.md](CHANGELOG.md) for details and [HANDOFF.md](HANDOFF.md) for the full project state.
 
 ## Installing
 
+Needs Dragon Quest VIII: Masterpiece Reborn 2.5.1 (PC) and MelonLoader 0.5.7.
+
 1. Install MelonLoader 0.5.7 into the game folder (the folder holding `DQ8MR.exe`).
-2. Copy `DQ8MRSaveManager-verX.Y.Z.dll` into the game's `Mods` folder. Remove any older version of this mod first.
-3. In game, open the menu, go to **Misc**, and pick **Save manager**.
-4. Look in `MelonLoader/Latest.log` for lines starting with `[DQ8MR_Save_Manager]`.
+2. Download `DQ8MRSaveManager-X.Y.Z.zip` from [Releases](https://github.com/cloudhaacker/DQ8MR-SaveManager/releases) and copy `DQ8MRSaveManager.dll` into the game's `Mods` folder.
+   - Updating: copy the new `DQ8MRSaveManager.dll` over the old one.
+   - Coming from 0.8.0 or older: delete the old `DQ8MRSaveManager-verX.Y.Z.dll` first (older builds had the version in the file name).
+3. In game: pause menu > **Save** > **Manage saves**, or pause menu > **Misc** > **Save manager**.
+4. If something goes wrong, `MelonLoader/Latest.log` has every step, on lines starting with `[DQ8MR_Save_Manager]`.
+
+Uninstall: delete `DQ8MRSaveManager.dll`. Your saves are untouched; kept backups stay in `SaveManagerBackups` until you delete them.
 
 ## Restoring a deleted save
 
@@ -84,7 +100,7 @@ You need the Mono C# compiler (`mcs`; on Debian/Ubuntu `apt-get install mono-mcs
 ./build.sh /path/to/DQ8MR_Data/Managed /path/to/MelonLoader out
 ```
 
-This produces `out/DQ8MRSaveManager-verX.Y.Z.dll`. Game files and MelonLoader files are never committed to this repository.
+This produces `out/DQ8MRSaveManager.dll` (the version is inside the DLL) and the release zip `out/DQ8MRSaveManager-X.Y.Z.zip` (the DLL plus `dist/README.txt`). Game files and MelonLoader files are never committed to this repository.
 
 ### Reading the game's code
 
@@ -99,6 +115,7 @@ This produces `out/DQ8MRSaveManager-verX.Y.Z.dll`. Game files and MelonLoader fi
 src/        the mod's C# source
 tools/      code-reading helpers
 docs/       findings about the game
+dist/       files that go in the release zip
 build.sh    build script
 HANDOFF.md  project state, read first when picking the project up
 ```

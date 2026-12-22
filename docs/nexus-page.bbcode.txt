@@ -1,0 +1,69 @@
+=== NEXUS FIELDS (copy each into its box) ===
+
+Name: DQ8MR Save Manager
+Version: 1.0.0
+Category: Utilities (or Miscellaneous)
+Requirements: MelonLoader 0.5.7
+Summary (short description):
+Copy, move, delete, restore and load saves inside the game's own menus. Deleted saves are kept so you can restore them, nothing is ever overwritten, and it looks like part of the game.
+
+=== DESCRIPTION (paste everything below this line into the description box) ===
+
+[size=5][b]DQ8MR Save Manager[/b][/size]
+
+Save management for [b]Dragon Quest VIII: Masterpiece Reborn[/b], built right into the game's own menus. Copy, move, delete, restore and load saves across all four memory cards without ever leaving the game or digging through folders.
+
+[size=4][b]Features[/b][/size]
+[list]
+[*][b]Copy[/b] and [b]move[/b] saves into empty slots on any memory card. Every copy is checked byte for byte before anything else happens.
+[*][b]Delete[/b] safely: deleted saves go to [b]Recently deleted[/b], where you can [b]restore[/b] them at any time.
+[*][b]Delete forever[/b] or [b]Empty recently deleted[/b] when you want the space back. Both ask twice, and both start on No.
+[*][b]Load[/b] any save from inside the game: the game returns to the title and loads it for you.
+[*]Open it from the game's own [b]Save[/b] screen (the [b]Manage saves[/b] button under the slots), or from [b]Misc > Save manager[/b].
+[*]Looks and works like the game's own menus, with controller, keyboard and mouse.
+[*]Works on Windows, and through Wine/Proton on Linux and Android (tested on an AYN Thor with DroidDeck).
+[/list]
+
+[size=4][b]Your saves are safe[/b][/size]
+[list]
+[*]It never overwrites a save. Copy and move only go into empty slots.
+[*]Nothing is deleted outright. Deleted saves, and the originals of moved saves, are kept in a [b]SaveManagerBackups[/b] folder inside the game's save folder:
+[code]C:\Users\<you>\AppData\LocalLow\Square Enix\DQ8MR\SaveManagerBackups[/code]
+[*]Only "Delete forever" and "Empty recently deleted" erase anything, only inside that backups folder, and only after you say yes twice.
+[*]Every step is written to MelonLoader's log, so any problem can be traced.
+[/list]
+
+[size=4][b]Requirements[/b][/size]
+[list]
+[*]Dragon Quest VIII: Masterpiece Reborn, game version 2.5.1 (PC)
+[*][url=https://github.com/LavaGang/MelonLoader]MelonLoader[/url] 0.5.7
+[/list]
+
+[size=4][b]Installation[/b][/size]
+[list=1]
+[*]Install MelonLoader 0.5.7 into the game folder (the folder with DQ8MR.exe).
+[*]Copy [b]DQ8MRSaveManager.dll[/b] into the game's [b]Mods[/b] folder.
+[*]Start the game. Open the pause menu and choose [b]Save > Manage saves[/b] or [b]Misc > Save manager[/b].
+[/list]
+[b]Updating:[/b] copy the new DQ8MRSaveManager.dll over the old one.
+[b]Uninstalling:[/b] delete DQ8MRSaveManager.dll. Your saves are not changed.
+
+[size=4][b]Works with[/b][/size]
+[list]
+[*][url=https://github.com/cloudhaacker/DQ8MR-Mod-Haacks-Menu]Mod Haacks[/url]: if it's installed, Save manager moves onto its Mods screen. Not required.
+[/list]
+
+[size=4][b]Planned[/b][/size]
+[list]
+[*]A save details view: party, portraits, HP/MP, equipment and spoiler-safe story progress
+[*]The Manage saves button on the game's other save screens (church, after the ending, title screen)
+[*]A "Cleared" badge for finished-game saves
+[*]Overwriting a slot on purpose, with an extra confirmation and an automatic backup
+[*]Extra storage slots
+[/list]
+
+[size=4][b]Credits and how it's made[/b][/size]
+Ideas, design and testing by [b]cloudhaacker[/b]. The code is written by [b]Claude[/b], Anthropic's AI assistant. We say this plainly because we think you should know how a mod you install was made.
+
+Source code, change log and issue tracker: [url=https://github.com/cloudhaacker/DQ8MR-SaveManager]github.com/cloudhaacker/DQ8MR-SaveManager[/url]
+License: MIT

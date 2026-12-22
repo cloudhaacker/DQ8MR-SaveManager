@@ -16,10 +16,15 @@ mcs -nowarn:1701,1702 -r:"$melon/Mono.Cecil.dll" -out:"$out/ref/Publicize.exe" "
 cp "$melon/Mono.Cecil.dll" "$out/ref/"
 mono "$out/ref/Publicize.exe" "$managed/Assembly-CSharp.dll" "$out/ref/Assembly-CSharp.dll"
 
-mcs -target:library -nostdlib -noconfig -nowarn:1701,1702 -out:"$out/DQ8MRSaveManager-ver$version.dll" \
+mcs -target:library -nostdlib -noconfig -nowarn:1701,1702 -out:"$out/DQ8MRSaveManager.dll" \
   -r:"$managed/mscorlib.dll" -r:"$managed/System.dll" -r:"$managed/System.Core.dll" \
   -r:"$managed/UnityEngine.dll" -r:"$managed/UnityEngine.CoreModule.dll" -r:"$managed/UnityEngine.IMGUIModule.dll" -r:"$managed/UnityEngine.TextRenderingModule.dll" \
   -r:"$out/ref/Assembly-CSharp.dll" \
   -r:"$melon/MelonLoader.dll" -r:"$melon/0Harmony.dll" \
   "$here"/src/*.cs
-echo "built $out/DQ8MRSaveManager-ver$version.dll"
+echo "built $out/DQ8MRSaveManager.dll (version $version)"
+
+# Release zip: the DLL (no version in its name, so updates just replace it) plus the install note.
+rm -f "$out/DQ8MRSaveManager-$version.zip"
+(cd "$out" && cp "$here/dist/README.txt" README.txt && zip -q "DQ8MRSaveManager-$version.zip" DQ8MRSaveManager.dll README.txt && rm README.txt)
+echo "packed $out/DQ8MRSaveManager-$version.zip"
